@@ -2,15 +2,7 @@ import type { Ref } from 'react'
 import { Download, Heart, Play } from 'lucide-react'
 import { cn } from '../lib/cn'
 
-export function WatchActions({
-  resume,
-  liked,
-  onWatch,
-  onFavorite,
-  onDownload,
-  downloadRef,
-  prominent = false,
-}: {
+type WatchActionsProps = {
   resume: boolean
   liked: boolean
   onWatch: () => void
@@ -18,23 +10,27 @@ export function WatchActions({
   onDownload?: () => void
   downloadRef?: Ref<HTMLButtonElement>
   prominent?: boolean
-}) {
+}
+
+export function WatchActions(props: WatchActionsProps | { skeleton: true }) {
+  const actions = 'skeleton' in props ? undefined : props
+  const prominent = !actions || actions.prominent
   return (
-    <div className={cn('row watch-actions', prominent ? 'hero-actions' : 'flex-wrap')}>
-      <button className={cn('primary font-bold', !prominent && 'small')} onClick={onWatch}>
+    <div className={cn('row watch-actions', prominent ? 'hero-actions' : 'flex-wrap')} inert={!actions}>
+      <button className={cn('primary font-bold', !prominent && 'small')} onClick={actions?.onWatch}>
         <Play size={prominent ? 19 : 15} fill="currentColor" />
-        {resume ? '继续观看' : '立即播放'}
+        {actions?.resume ? '继续观看' : '立即播放'}
       </button>
       <button
         className={cn('secondary', !prominent && 'min-w-[94px] px-3')}
-        aria-pressed={liked}
-        onClick={onFavorite}
+        aria-pressed={actions?.liked}
+        onClick={actions?.onFavorite}
       >
         <Heart size={prominent ? 19 : 16} />
-        {liked ? '已收藏' : '收藏'}
+        {actions?.liked ? '已收藏' : '收藏'}
       </button>
-      {onDownload && (
-        <button ref={downloadRef} className="secondary" onClick={onDownload}>
+      {actions?.onDownload && (
+        <button ref={actions.downloadRef} className="secondary" onClick={actions.onDownload}>
           <Download size={16} />
           下载
         </button>

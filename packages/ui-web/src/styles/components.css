@@ -1070,7 +1070,7 @@
     overflow-wrap: anywhere;
   }
 
-  .film-title h1 {
+  .hero-heading {
     font-weight: 700;
     font-size: clamp(36px, min(4.4vw, 6.9vh), 76px);
     letter-spacing: -0.025em;
@@ -1279,7 +1279,7 @@
     );
   }
 
-  .thumbs button {
+  .thumbs > * {
     flex: 0 0 auto;
     width: var(--thumb-width);
     aspect-ratio: 2 / 3;
@@ -1316,8 +1316,12 @@
     background: transparent;
   }
 
-  .thumbs button[aria-pressed='true'] {
+  .thumbs button[aria-pressed='true'],
+  .hero-skeleton .thumbs > :nth-child(5) {
     transform: translateY(-3px) scale(1.035);
+  }
+
+  .thumbs button[aria-pressed='true'] {
     box-shadow:
       0 12px 28px #0008,
       0 0 0 2px var(--accent);
@@ -1606,11 +1610,13 @@
     row-gap: 0;
   }
 
+  .hero-skeleton .thumbs > span,
   .skeleton .cover,
   .card .cover:has(img:not([data-loaded])) {
     background: linear-gradient(115deg, var(--surface), #1e2025);
   }
 
+  .skeleton-line,
   .skeleton-title,
   .skeleton-meta {
     height: 1lh;
@@ -1622,6 +1628,7 @@
     margin-block: 0 10px;
   }
 
+  .skeleton-line::before,
   .skeleton-title::before,
   .skeleton-meta::before {
     content: '';
@@ -1634,6 +1641,25 @@
   .skeleton-meta::before {
     width: 42%;
     background: #202126;
+  }
+
+  .hero-skeleton .skeleton-line::before {
+    width: 100%;
+    border-radius: min(0.22em, var(--choice-radius));
+    background: var(--light);
+  }
+
+  .hero-skeleton .hero-heading::before {
+    height: 0.8em;
+    background: #ffffff17;
+  }
+
+  .hero-skeleton .hero-actions button,
+  .hero-skeleton .rotation-control {
+    color: transparent;
+    border-color: transparent;
+    background: var(--light);
+    box-shadow: none;
   }
 
   .cover {
@@ -2837,7 +2863,7 @@
       margin: 8px 0 11px;
     }
 
-    .film-title h1 {
+    .hero-heading {
       font-size: clamp(36px, 3.8vw, 43px);
     }
 
@@ -3094,7 +3120,8 @@
       gap: 8px;
     }
 
-    .thumbs button:not([aria-pressed='true']) {
+    .thumbs button:not([aria-pressed='true']),
+    .hero-skeleton .thumbs > :not(:nth-child(5)) {
       transform: scale(0.9);
     }
 
@@ -3259,11 +3286,12 @@
       margin: 10px 0 16px;
     }
 
-    .film-title h1 {
+    .hero-heading {
       font-size: clamp(30px, 8.8vw, 40px);
     }
 
     .film-title {
+      max-width: 96%;
       margin: 8px 0;
     }
 

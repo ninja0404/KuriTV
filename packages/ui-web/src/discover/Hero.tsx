@@ -13,6 +13,50 @@ import type { DiscoveryProps } from './types'
 const AUTO_PLAY_MS = 6000
 const DRAG_THRESHOLD = 6
 
+function HeroSkeleton({ rotation }: { rotation: boolean }) {
+  return (
+    <div
+      role="status"
+      aria-label="正在加载热门影视"
+      className="hero-skeleton pointer-events-none absolute inset-0"
+    >
+      <div className="backdrop bg-surface opacity-60" aria-hidden />
+      <div className="hero-copy" aria-hidden>
+        <div>
+          <div className="skeleton-line w-[4.6em] text-[13px] max-[810px]:hidden" />
+          <div className="film-title">
+            <div className="hero-heading skeleton-line w-[4.5em] max-w-[90%]" />
+          </div>
+          <div className="facts gap-[11px] text-[14px]">
+            <span className="skeleton-line w-[4.2em]" />
+            <span className="skeleton-line w-[5.5em]" />
+            <span className="skeleton-line w-[3em]" />
+            <span className="skeleton-line w-[5em]" />
+          </div>
+          <div className="hero-summary">
+            <p>
+              <span className="skeleton-line" />
+              <span className="skeleton-line w-[78%]" />
+            </p>
+          </div>
+        </div>
+        <div className="row w-fit">
+          <WatchActions skeleton />
+          <span className="skeleton-line ml-1.5 w-11 text-[14px] max-[590px]:ml-0" />
+        </div>
+      </div>
+      {rotation && <span className="icon rotation-control" aria-hidden />}
+      <div className="hero-rail" aria-hidden>
+        <div className="thumbs justify-center overflow-hidden" data-loop="" data-fade="both">
+          {Array.from({ length: 9 }, (_, index) => (
+            <span key={index} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Hero({ sources, actions, navigate, covered }: DiscoveryProps & { covered: boolean }) {
   const reducedMotion = useReducedMotion()
   const { picks, loading, error, retry } = useFeatured(sources)
@@ -379,15 +423,7 @@ export function Hero({ sources, actions, navigate, covered }: DiscoveryProps & {
     return (
       <section className="hero" aria-label="精选推荐" aria-busy={loading}>
         {loading ? (
-          <div
-            role="status"
-            aria-label="正在加载热门影视"
-            className="hero-skeleton mx-[var(--gutter)] my-[calc(var(--nav)+4vh)]"
-          >
-            <i className="my-[22px] block h-[42px] w-[23%] rounded-choice bg-white/4" />
-            <i className="my-[22px] block h-[18px] w-[35%] rounded-choice bg-white/4" />
-            <i className="my-[22px] block h-[42px] w-[145px] rounded-choice bg-white/4" />
-          </div>
+          <HeroSkeleton rotation={!reducedMotion} />
         ) : (
           <Empty icon={FilmIcon}>
             {enabled ? error || '当前片源没有匹配的热门影视' : '启用点播片源后即可查看热门影视'}
@@ -478,8 +514,8 @@ export function Hero({ sources, actions, navigate, covered }: DiscoveryProps & {
           <div className="eyebrow text-[13px] font-semibold tracking-[0.16em] text-selected-text max-[810px]:hidden">
             {kind === 'tv' ? '热门剧集' : '热门电影'}
           </div>
-          <div className="film-title max-[590px]:max-w-[96%]">
-            <h1>{film.title}</h1>
+          <div className="film-title">
+            <h1 className="hero-heading">{film.title}</h1>
           </div>
           <div className="facts gap-[11px] text-[14px] tabular-nums text-white/85">
             <strong className="whitespace-nowrap font-semibold text-white">豆瓣 {rate.toFixed(1)}</strong>

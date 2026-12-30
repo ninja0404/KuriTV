@@ -2602,7 +2602,7 @@ test('desktop 精选简介仅在实际截断时显示更多，切换影片与缩
   }
 })
 
-async function openFeatured(page) {
+async function openFeatured(page, inspectLoading) {
   const source = catalog('精选测试源', 'featured')
   const tvCharts = Array.from({ length: 6 }, (_, i) => ({
     id: String(100001 + i),
@@ -2654,8 +2654,11 @@ async function openFeatured(page) {
   ])
 
   await seedLibrary(page, { sources: [{ name: source.name, kind: 'cms', url: source.url, enabled: true }] })
-  await page.route('**/charts/tv', (route) => route.fulfill({ json: tvCharts }))
-  await page.route('**/charts/movie', (route) => route.fulfill({ json: movieCharts }))
+  const gate = Promise.withResolvers()
+  await page.route('**/charts/{tv,movie}', async (route) => {
+    await gate.promise
+    await route.fulfill({ json: route.request().url().endsWith('/tv') ? tvCharts : movieCharts })
+  })
   await page.route('**/search', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     const { query } = route.request().postDataJSON()
@@ -2665,10 +2668,51 @@ async function openFeatured(page) {
 
   await page.clock.install()
   await page.reload()
+  try {
+    await inspectLoading?.()
+  } finally {
+    gate.resolve()
+  }
 
   await expect(page.locator('.thumbs button')).toHaveCount(12)
   return { tvCharts, movieCharts, byTitle, fullMovieSummary }
 }
+
+test('desktop 精选骨架与推荐内容和继续观看的位置对齐', async (t) => {
+  const { page } = await openApp(t, 'desktop')
+  await seedLibrary(page, { history: [{ film: singleQualityFilm, line: 0, ep: 0, time: 122, duration: 420 }] })
+  const sizes = [[1320, 860], [880, 600], [390, 844]]
+  const measure = async () => {
+    const layouts = []
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      layouts.push(await page.evaluate(() => {
+        const rect = (selector) => {
+          const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+          return [x, y, width, height]
+        }
+        return {
+          title: rect('.hero .film-title'),
+          facts: rect('.hero .facts'),
+          summary: rect('.hero-summary'),
+          play: rect('.hero-actions .primary'),
+          favorite: rect('.hero-actions .secondary'),
+          rail: rect('.hero-rail'),
+          resume: rect('.home .horizontal .section-head'),
+        }
+      }))
+    }
+    return layouts
+  }
+  let loading
+  await openFeatured(page, async () => {
+    await expect(page.getByRole('status', { name: '正在加载热门影视' })).toBeVisible()
+    await expect(page.locator('.hero').getByRole('button')).toHaveCount(0)
+    loading = await measure()
+  })
+  await expect(page.locator('.hero-skeleton')).toHaveCount(0)
+  expect(await measure()).toEqual(loading)
+})
 
 test('web 精选每小时整批更新满额推荐，等待与失败期间保留原片单', async (t) => {
   const { page, button } = await openApp(t)

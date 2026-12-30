@@ -74,8 +74,8 @@ try {
   await page.goto('http://localhost:1420', { waitUntil: 'domcontentloaded' })
   await page.getByRole('navigation', { name: '影视分类' }).waitFor()
   log('Vite 导航就绪', start)
-  await page.locator('.hero-actions, .hero .empty').first().waitFor({ timeout: 30000 })
-  log((await page.locator('.hero-actions').isVisible()) ? '首页推荐就绪' : '首页推荐空态', start)
+  await page.locator('.hero-actions:not([inert]), .hero .empty').first().waitFor({ timeout: 30000 })
+  log((await page.locator('.hero-actions:not([inert])').isVisible()) ? '首页推荐就绪' : '首页推荐空态', start)
   await page
     .waitForFunction(
       () => {
