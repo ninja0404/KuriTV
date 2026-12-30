@@ -10,6 +10,10 @@ import { defaultSources } from '../packages/core/src/sources.ts'
 import { fixtureGroups } from './fixtures/catalog.ts'
 import { groupId } from '../packages/core/src/films.ts'
 
+const appVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
+const [appMajor, appMinor] = appVersion.split('.').map(Number)
+const nextVersion = `${appMajor}.${appMinor + 1}.0`
+
 function parseShard(raw) {
   if (!raw) return null
   const match = /^(\d+)\/(\d+)$/.exec(raw.trim())
@@ -234,19 +238,19 @@ async function openApp(t, app = 'web', options = {}) {
   page.setDefaultTimeout(5000)
   if (desktop) {
     await page.addInitScript(
-      ({ endpoint, updaterMode }) => {
+      ({ endpoint, updaterMode, currentVersion, nextVersion }) => {
         const callbacks = new Map()
         const eventListeners = new Map()
         let nextCallbackId = 1
         let nextEventId = 1
         const defaultRelease = {
-          version: '0.3.0',
-          currentVersion: '0.2.0',
+          version: nextVersion,
+          currentVersion,
           pubDate: '2026-12-30T00:00:00Z',
           notes: '### 更新亮点\n- 支持应用内版本检测与签名校验\n- 支持静默下载并一键覆盖安装',
         }
         let updaterState = {
-          currentVersion: '0.2.0',
+          currentVersion,
           configured: Boolean(updaterMode),
           phase: 'idle',
           releaseUrl: 'https://github.com/ninja0404/KuriTV/releases',
@@ -360,7 +364,7 @@ async function openApp(t, app = 'web', options = {}) {
           },
         }
       },
-      { endpoint: origin + api, updaterMode: options.updaterMode ?? null },
+      { endpoint: origin + api, updaterMode: options.updaterMode ?? null, currentVersion: appVersion, nextVersion },
     )
   }
 
@@ -4928,7 +4932,7 @@ test('desktop 应用内更新支持检查、跳过版本、下载进度、覆盖
 
   await button('设置').click()
   const about = page.locator('[data-settings-section="about"]')
-  await expect(about).toContainText('桌面端 · v0.2.0')
+  await expect(about).toContainText(`桌面端 · v${appVersion}`)
   await expect(page.getByRole('switch', { name: '自动检查更新' })).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByRole('switch', { name: '自动下载新版本' })).toHaveAttribute('aria-checked', 'false')
 
@@ -4943,8 +4947,8 @@ test('desktop 应用内更新支持检查、跳过版本、下载进度、覆盖
   await check.click()
   const dialog = page.getByRole('dialog', { name: '发现新版本' })
   await expect(dialog).toBeVisible()
-  await expect(dialog).toContainText('v0.2.0')
-  await expect(dialog).toContainText('v0.3.0')
+  await expect(dialog).toContainText(`v${appVersion}`)
+  await expect(dialog).toContainText(`v${nextVersion}`)
   await expect(dialog).toContainText('支持应用内版本检测与签名校验')
 
   await dialog.getByRole('button', { name: '稍后' }).click()
@@ -4998,30 +5002,33 @@ test('desktop 应用内更新支持检查、跳过版本、下载进度、覆盖
   const webApp = await openApp(t, 'web')
   await webApp.button('设置').click()
   const webAbout = webApp.page.locator('[data-settings-section="about"]')
-  await expect(webAbout).toContainText('网页端 · v0.2.0')
+  await expect(webAbout).toContainText(`网页端 · v${appVersion}`)
   await expect(webAbout.getByRole('button', { name: '检查更新' })).toHaveCount(0)
   await expect(webApp.page.getByRole('switch', { name: '自动检查更新' })).toHaveCount(0)
 })
 
 test('desktop 后台推送更新就绪时显示角标与轻提示，可一键打开更新详情', async (t) => {
   const { page, button } = await openApp(t, 'desktop', { updaterMode: 'available' })
-  await page.evaluate(() => {
-    window.__KURITV_UPDATER_TEST__.emitState({
-      currentVersion: '0.2.0',
-      configured: true,
-      phase: 'ready',
-      release: {
-        version: '0.3.0',
-        currentVersion: '0.2.0',
-        pubDate: '2026-12-30T00:00:00Z',
-        notes: '- 修复若干播放问题',
-      },
-      progress: { downloadedBytes: 10_000_000, totalBytes: 10_000_000 },
-      releaseUrl: 'https://github.com/ninja0404/KuriTV/releases',
-    })
-  })
+  await page.evaluate(
+    ({ currentVersion, version }) => {
+      window.__KURITV_UPDATER_TEST__.emitState({
+        currentVersion,
+        configured: true,
+        phase: 'ready',
+        release: {
+          version,
+          currentVersion,
+          pubDate: '2026-12-30T00:00:00Z',
+          notes: '- 修复若干播放问题',
+        },
+        progress: { downloadedBytes: 10_000_000, totalBytes: 10_000_000 },
+        releaseUrl: 'https://github.com/ninja0404/KuriTV/releases',
+      })
+    },
+    { currentVersion: appVersion, version: nextVersion },
+  )
   await expect(button('设置').locator('.dot')).toHaveCount(1)
-  const toast = page.getByRole('status').filter({ hasText: '新版本 v0.3.0 已下载就绪，重启后生效' })
+  const toast = page.getByRole('status').filter({ hasText: `新版本 v${nextVersion} 已下载就绪，重启后生效` })
   await expect(toast).toBeVisible()
   await toast.getByRole('button', { name: '查看更新' }).click()
   await expect(page.getByRole('dialog', { name: '更新已就绪' })).toBeVisible()
