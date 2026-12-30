@@ -65,10 +65,11 @@ import { Artwork, EpisodeList, type Browse } from '../films'
 import { useSeamlessSwap } from './useSeamlessSwap'
 import { SwapPill, WAVE_MASK_IMAGE, WaveSheen } from './WaveTransition'
 
-export type Playing = { group: Film[]; entry?: Entry }
+export type Playing = { id: number; group: Film[]; entry?: Entry; pictureInPicture: boolean }
 type Props = {
   fullscreen: boolean
   playing: Playing
+  onPictureChange: (active: boolean) => void
   sources: Source[]
   actions: Browse
   close: () => void
@@ -119,7 +120,8 @@ function resolveSegmentedMode({
 
 export function Player({
   fullscreen,
-  playing: { group, entry },
+  playing: { group, entry, pictureInPicture },
+  onPictureChange,
   sources,
   actions,
   close,
@@ -163,7 +165,6 @@ export function Player({
   const [captionText, setCaptionText] = useState('')
   const player = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
-  const { pinned, full, picture, screenshot, togglePin } = usePlayerWindow(player, video, fullscreen, notify)
   const scrub = useScrub(video, seekTo, play)
   const session = useRef<PlaybackSession | null>(null)
   const pendingTrackSwitch = useRef<{ target: number; previous: number; label: string } | null>(null)
@@ -235,7 +236,17 @@ export function Player({
       wake()
     },
   })
-  useAssRenderer(video, subtitles, `${attempt}:${swap.activeSlot}`, notify)
+  const videoKey = (slot: SlotId, generation: number) => `${slot}:${attempt}:${generation}`
+  const activeVideoKey = videoKey(swap.activeSlot, swap.activeGeneration)
+  const { pinned, full, picture, screenshot, togglePin } = usePlayerWindow(
+    player,
+    video,
+    fullscreen,
+    notify,
+    activeVideoKey,
+    onPictureChange,
+  )
+  useAssRenderer(video, subtitles, activeVideoKey, notify)
   const hasLines = Boolean(
     current && current.routes.length > 1 && supportsRouteSwitchingKind(film.source.kind),
   )
@@ -872,7 +883,7 @@ export function Player({
     step(v.currentTime + direction / 30)
   }
   usePlayerShortcuts(
-    castOpen
+    castOpen || pictureInPicture
       ? null
       : {
           escape: () => {
@@ -919,10 +930,13 @@ export function Player({
   return (
     <div
       ref={player}
+      inert={pictureInPicture}
+      aria-hidden={pictureInPicture}
       data-active-slot={swap.activeSlot}
       data-wave-transition={swap.reveal ? (swap.reveal.reduced ? 'reduced' : swap.reveal.mode) : 'idle'}
       className={cn(
         'player fixed inset-0 z-10 bg-black',
+        pictureInPicture && 'pointer-events-none opacity-0',
         !show && 'hide',
         macPlayer && 'mac-player',
         drag !== undefined && 'scrubbing',
@@ -999,7 +1013,7 @@ export function Player({
             >
               {mounted && (
                 <video
-                  key={`${slot}:${attempt}:${gen}`}
+                  key={videoKey(slot, gen)}
                   ref={swap.slotRefCallbacks[slot]}
                   data-slot={slot}
                   className="block size-full touch-manipulation"

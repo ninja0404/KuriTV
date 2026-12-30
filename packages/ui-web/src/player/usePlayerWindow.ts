@@ -1,12 +1,24 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { readable } from '@kuritv/core'
 import { useRuntime } from '../runtime'
+
+type PresentationVideo = HTMLVideoElement & {
+  webkitSetPresentationMode?: (mode: string) => void
+  webkitPresentationMode?: string
+}
+
+async function exitPicture(video: PresentationVideo) {
+  if (document.pictureInPictureElement === video) await document.exitPictureInPicture()
+  else if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode?.('inline')
+}
 
 export function usePlayerWindow(
   player: RefObject<HTMLDivElement | null>,
   video: RefObject<HTMLVideoElement | null>,
   fullscreen: boolean,
   notify: (message: string) => void,
+  activeVideoKey: string,
+  onPictureChange: (active: boolean) => void,
 ) {
   const { platform } = useRuntime()
   const win = platform.window
@@ -72,18 +84,44 @@ export function usePlayerWindow(
     }
   }
 
-  async function picture() {
-    const v = video.current as HTMLVideoElement & {
-      webkitSetPresentationMode?: (mode: string) => void
-      webkitPresentationMode?: string
+  useLayoutEffect(() => {
+    const v = video.current as PresentationVideo | null
+    if (!v) return
+    let active = false
+    const enter = () => {
+      if (active) return
+      active = true
+      onPictureChange(true)
+      if (document.fullscreenElement === player.current)
+        void document.exitFullscreen().catch((e) => notify(readable(e)))
     }
+    const leave = () => {
+      if (!active) return
+      active = false
+      onPictureChange(false)
+    }
+    const syncPresentation = () => (v.webkitPresentationMode === 'picture-in-picture' ? enter() : leave())
+    v.addEventListener('enterpictureinpicture', enter)
+    v.addEventListener('leavepictureinpicture', leave)
+    v.addEventListener('webkitpresentationmodechanged', syncPresentation)
+    return () => {
+      v.removeEventListener('enterpictureinpicture', enter)
+      v.removeEventListener('leavepictureinpicture', leave)
+      v.removeEventListener('webkitpresentationmodechanged', syncPresentation)
+      if (!active) return
+      leave()
+      void exitPicture(v).catch((e) => notify(readable(e)))
+    }
+  }, [player, video, activeVideoKey, onPictureChange, notify])
+
+  async function picture() {
+    const v = video.current as PresentationVideo | null
+    if (!v) return
     try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture()
+      if (document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture')
+        await exitPicture(v)
       else if (document.pictureInPictureEnabled) await v.requestPictureInPicture()
-      else if (v.webkitSetPresentationMode)
-        v.webkitSetPresentationMode(
-          v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture',
-        )
+      else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture')
       else notify('当前系统不支持画中画')
     } catch {
       notify('当前视频无法开启画中画')

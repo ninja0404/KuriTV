@@ -3444,6 +3444,76 @@ async function fulfillRangeVideo(route, buffer, contentType = 'video/webm') {
   })
 }
 
+for (const app of ['web', 'desktop']) {
+  test(app + ' 画中画允许搜索和返回，恢复时保留播放进度，另播影片时释放旧视频', async (t) => {
+    const { page, button } = await openApp(t, app)
+    const clip = await readFile(new URL('./fixtures/seek.mp4', import.meta.url))
+    await page.route('**/media?*', (route) => fulfillRangeVideo(route, clip, 'video/mp4'))
+    await openAnime(button)
+    await button('播放 星轨').click()
+    const video = page.locator('video')
+    await expect.poll(() => video.evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true)
+    const start = await video.evaluate((v, webkit) => {
+      window.originalVideo = v
+      Object.defineProperty(document, 'pictureInPictureEnabled', { value: !webkit })
+      if (webkit) {
+        v.webkitSetPresentationMode = (mode) => {
+          v.webkitPresentationMode = mode
+          v.dispatchEvent(new Event('webkitpresentationmodechanged'))
+        }
+        window.leavePicture = () => v.webkitSetPresentationMode('inline')
+      } else {
+        let current = null
+        Object.defineProperty(document, 'pictureInPictureElement', { get: () => current })
+        v.requestPictureInPicture = async () => {
+          current = v
+          v.dispatchEvent(new Event('enterpictureinpicture'))
+        }
+        window.leavePicture = document.exitPictureInPicture = async () => {
+          current = null
+          v.dispatchEvent(new Event('leavepictureinpicture'))
+        }
+      }
+      return v.currentTime
+    }, app === 'desktop')
+    await button('画中画').click()
+    const search = page.getByRole('combobox', { name: '搜索影片' })
+    await expect(search).toBeVisible()
+    await expect(button('画中画')).toHaveCount(0)
+    await page.keyboard.press('Control+k')
+    await expect(search).toBeFocused()
+    await search.fill('山海')
+    await search.press('Enter')
+    await expect(button('返回频道')).toBeVisible()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Escape')
+    await expect(button('返回频道')).toHaveCount(0)
+    await expect
+      .poll(() => video.evaluate((v) => (v === window.originalVideo && !v.paused ? v.currentTime : 0)))
+      .toBeGreaterThan(start)
+    await button('我的收藏').click()
+    await page.evaluate(() => window.leavePicture())
+    await expect(search).toHaveCount(0)
+    await expect(video).toHaveJSProperty('paused', false)
+    expect(await video.evaluate((v) => v === window.originalVideo)).toBe(true)
+    await page.mouse.move(400, 300)
+    await button('画中画').click()
+    await button('返回动漫').click()
+    await button('播放 月影').click()
+    await expect(page.locator('.player-top')).toContainText('月影')
+    await expect(video).toHaveCount(1)
+    await expect.poll(() => video.evaluate((v) => !v.paused && v !== window.originalVideo)).toBe(true)
+    expect(await page.evaluate(() => {
+      const old = window.originalVideo
+      return !old.isConnected && old.paused && !document.pictureInPictureElement &&
+        old.webkitPresentationMode !== 'picture-in-picture'
+    })).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(video).toHaveCount(0)
+    await expect(search).toBeVisible()
+  })
+}
+
 test('desktop 续播首帧前保留海报，播放中缓冲只显示居中转圈', async (t) => {
   const { page, button } = await openApp(t, 'desktop')
   const clip = await readFile(new URL('./fixtures/seek.mp4', import.meta.url))

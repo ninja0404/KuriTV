@@ -148,8 +148,13 @@ function Workspace({
     exportData,
     importData,
   } = library
-  const { playing, actions: playback, choose, closePlayer } = usePlayback(library, dismiss, notify)
-  const navigation = useNavigation({ active, playing: !!playing, dismiss, closePlayer })
+  const { playing, setPictureInPicture, actions: playback, choose, closePlayer } = usePlayback(
+    library,
+    dismiss,
+    notify,
+  )
+  const playerVisible = !!playing && !playing.pictureInPicture
+  const navigation = useNavigation({ active, playing: playerVisible, dismiss, closePlayer })
   const {
     channel,
     searchSession,
@@ -237,8 +242,8 @@ function Workspace({
     <>
       <div
         className={'app ' + (platform.id === 'desktop' && isMac && !fullscreen ? 'mac' : '')}
-        aria-hidden={!!playing}
-        inert={!!playing}
+        aria-hidden={playerVisible}
+        inert={playerVisible}
       >
         <AppHeader
           navigation={{ ...navigation, back: handleBack }}
@@ -247,7 +252,7 @@ function Workspace({
           dialog={dialog}
           setDialog={setDialog}
           fullscreen={fullscreen}
-          playing={!!playing}
+          playing={playerVisible}
           busy={busy}
           hasUpdate={updater.hasBadge}
           choose={choose}
@@ -294,7 +299,7 @@ function Workspace({
               <Home
                 {...props}
                 history={history}
-                covered={!!(playing || panels.length || searchSession || dialog || updater.dialogOpen)}
+                covered={!!(playerVisible || panels.length || searchSession || dialog || updater.dialogOpen)}
               />
             ) : (
               <Discover
@@ -358,6 +363,8 @@ function Workspace({
       {playing && (
         <Suspense fallback={<div className="player fixed inset-0 z-10 bg-black" />}>
           <Player
+            key={playing.id}
+            onPictureChange={setPictureInPicture}
             fullscreen={fullscreen}
             playing={playing}
             sources={active}

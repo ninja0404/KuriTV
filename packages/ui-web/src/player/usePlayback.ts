@@ -12,6 +12,11 @@ export function usePlayback(
 ) {
   const { platform } = useRuntime()
   const [playing, setPlaying] = useState<Playing>()
+  const setPictureInPicture = useCallback((pictureInPicture: boolean) => {
+    setPlaying((current) =>
+      current && current.pictureInPicture !== pictureInPicture ? { ...current, pictureInPicture } : current,
+    )
+  }, [])
   const revokers = useRef<(() => void)[]>([])
   function releaseBlobs() {
     for (const fn of revokers.current) fn()
@@ -30,7 +35,14 @@ export function usePlayback(
 
   const openWatch = useEffectEvent((group: Film[], entry?: Entry, trigger?: HTMLElement | null) => {
     returnFocus.current = trigger ?? focusedPlaybackTrigger()
-    setPlaying({ group, entry: entry ?? library.progress(group[0]) })
+    releaseBlobs()
+    const position = entry ?? library.progress(group[0])
+    setPlaying((current) => ({
+      id: (current?.id ?? 0) + 1,
+      group,
+      entry: position,
+      pictureInPicture: false,
+    }))
     dismiss()
   })
   const watch = useCallback(
@@ -54,10 +66,9 @@ export function usePlayback(
       dismiss()
       const files = await platform.chooseLocalFiles()
       if (!files.length) return
-      releaseBlobs()
-      revokers.current = files.map((f) => f.revoke).filter((fn): fn is () => void => !!fn)
       const episodes = files.map(({ name, url }) => ({ name, url }))
       watch([external(episodes.length === 1 ? episodes[0].name : '本地播放列表', episodes, 'file')])
+      revokers.current = files.map((f) => f.revoke).filter((fn): fn is () => void => !!fn)
     } catch (e) {
       notify(readable(e))
     }
@@ -73,5 +84,5 @@ export function usePlayback(
     }),
     [watch, library.active, library.liked, library.progress, favorite],
   )
-  return { playing, actions, closePlayer, choose }
+  return { playing, setPictureInPicture, actions, closePlayer, choose }
 }
