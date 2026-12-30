@@ -2230,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "kuritv"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2264,14 +2264,14 @@ dependencies = [
 
 [[package]]
 name = "kuritv-catalog"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kuritv-domain",
 ]
 
 [[package]]
 name = "kuritv-domain"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2279,7 +2279,7 @@ dependencies = [
 
 [[package]]
 name = "kuritv-media"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2296,7 +2296,7 @@ dependencies = [
 
 [[package]]
 name = "kuritv-net"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "reqwest 0.12.28",
@@ -2307,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "kuritv-node"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "kuritv-providers"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -2349,7 +2349,7 @@ dependencies = [
 
 [[package]]
 name = "kuritv-router"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "axum",
