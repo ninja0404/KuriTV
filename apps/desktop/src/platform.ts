@@ -70,6 +70,14 @@ export function createDesktopPlatform(): PlatformAdapter {
       control: (action) => invoke<void>('cast_control', { action }),
       airplayAddress: (url) => invoke<string>('airplay_address', { url }),
     },
+    floatingPlayer: nativeWindow
+      ? {
+          size: (ratio, resize) => invoke('picture_size', { ratio, resize }),
+          drag: (offset) => invoke('picture_drag', { offset }),
+          close: (restore) => invoke('picture_close', { restore }),
+          onClose: (cb) => listen('picture:closed', cb),
+        }
+      : undefined,
     window: nativeWindow
       ? {
           isFullscreen: () => nativeWindow.isFullscreen(),

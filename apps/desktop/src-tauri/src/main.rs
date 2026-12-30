@@ -3,6 +3,7 @@
 mod cast;
 mod compat;
 mod download;
+mod picture;
 mod server;
 mod storage;
 mod updater;
@@ -26,6 +27,7 @@ fn main() {
                 app.path().download_dir()?.join("KuriTV"),
             ))?;
             app.manage(server);
+            picture::build_main(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -35,6 +37,9 @@ fn main() {
             cast::cast_control,
             compat::compat_start,
             compat::compat_stop,
+            picture::picture_close,
+            picture::picture_drag,
+            picture::picture_size,
             server::endpoint,
             server::open_folder,
             server::choose_files,

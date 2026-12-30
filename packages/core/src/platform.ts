@@ -118,6 +118,12 @@ export type PlatformAdapter = {
     control(action: 'play' | 'pause' | 'stop'): Promise<void>
     airplayAddress?(url: string): Promise<string>
   }
+  floatingPlayer?: {
+    size(ratio: number, resize?: ['nw' | 'ne' | 'sw' | 'se', number]): Promise<void>
+    drag(offset?: [number, number]): Promise<void>
+    close(restore: boolean): Promise<void>
+    onClose(cb: () => void): Promise<() => void>
+  }
   window?: {
     isFullscreen(): Promise<boolean>
     focusContent(): Promise<void>

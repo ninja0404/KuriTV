@@ -18,10 +18,13 @@ export function usePlayerWindow(
   fullscreen: boolean,
   notify: (message: string) => void,
   activeVideoKey: string,
-  onPictureChange: (active: boolean) => void,
+  onPictureChange: (active: boolean, stopped?: boolean) => void,
   browsing: boolean,
 ) {
   const { platform } = useRuntime()
+  const floating = platform.floatingPlayer
+  const [popup, setPopup] = useState<Window>()
+  const opened = useRef<Window>(undefined)
   const win = browsing ? undefined : platform.window
   const windowBusy = useRef(false)
   const enteredFullscreen = useRef(false)
@@ -121,9 +124,51 @@ export function usePlayerWindow(
     }
   }, [video, activeVideoKey, onPictureChange, notify])
 
+  function endFloating(restore: boolean, systemClosed = false) {
+    if (!opened.current || !floating) return
+    opened.current = undefined
+    setPopup(undefined)
+    if (!restore) video.current?.pause()
+    onPictureChange(false, !restore)
+    if (!systemClosed) void floating.close(restore).catch((e) => notify(readable(e)))
+  }
+
+  useEffect(() => {
+    if (!floating) return
+    const listener = floating.onClose(() => endFloating(false, true))
+    const dispose = () => {
+      if (!opened.current) return
+      opened.current = undefined
+      void floating.close(false).catch((e) => notify(readable(e)))
+    }
+    window.addEventListener('pagehide', dispose)
+    return () => {
+      window.removeEventListener('pagehide', dispose)
+      dispose()
+      void listener.then((unlisten) => unlisten()).catch((e) => notify(readable(e)))
+    }
+  }, [floating, notify])
+
   async function picture() {
     const v = video.current as PresentationVideo | null
     if (!v) return
+    if (floating) {
+      if (opened.current) return endFloating(true)
+      if (!v.videoWidth || !v.videoHeight) return notify('请等画面加载后再开启画中画')
+      try {
+        const child = window.open('about:blank', '_blank', 'popup,width=384,height=216')
+        if (!child) throw Error('无法打开画中画窗口')
+        opened.current = child
+        await floating.size(v.videoWidth / v.videoHeight)
+        if (opened.current !== child) return
+        setPopup(child)
+        onPictureChange(true)
+      } catch (e) {
+        if (opened.current) endFloating(true)
+        notify(readable(e))
+      }
+      return
+    }
     try {
       if (document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture')
         await exitPicture(v)
@@ -151,6 +196,8 @@ export function usePlayerWindow(
   }
 
   return {
+    popup,
+    endFloating,
     pinned,
     full,
     picture,

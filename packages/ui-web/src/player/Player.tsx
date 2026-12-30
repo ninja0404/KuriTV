@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import type { MediaSpan, PlaybackSession, PlaybackEventHandlers, SlotId } from '@kuritv/player-web'
+import { FloatingPlayer } from './FloatingPlayer'
 import { usePlayerWindow } from './usePlayerWindow'
 import { SubtitleButton, SubtitleOptions, SubtitleTrack, useAssRenderer, useSubtitles } from './Subtitles'
 import { Timeline, VolumeControl, useScrub } from './PlaybackSliders'
@@ -74,7 +75,7 @@ export type Playing = {
 type Props = {
   fullscreen: boolean
   playing: Playing
-  onPictureChange: (active: boolean) => void
+  onPictureChange: (active: boolean, stopped?: boolean) => void
   sources: Source[]
   actions: Browse
   close: () => void
@@ -245,7 +246,7 @@ export function Player({
   })
   const videoKey = (slot: SlotId, generation: number) => `${slot}:${attempt}:${generation}`
   const activeVideoKey = videoKey(swap.activeSlot, swap.activeGeneration)
-  const { pinned, full, picture, screenshot, togglePin } = usePlayerWindow(
+  const { popup, endFloating, pinned, full, picture, screenshot, togglePin } = usePlayerWindow(
     player,
     video,
     fullscreen,
@@ -973,6 +974,22 @@ export function Player({
         if (e.detail > 0 && e.target instanceof Element) e.target.closest('button')?.blur()
       }}
     >
+      {popup && platform.floatingPlayer && (
+        <FloatingPlayer
+          popup={popup}
+          controls={platform.floatingPlayer}
+          video={video}
+          activeVideoKey={activeVideoKey}
+          paused={paused}
+          time={shownTime}
+          duration={live ? 0 : duration}
+          toggle={toggle}
+          skip={skip}
+          scrub={scrub}
+          exit={endFloating}
+          notify={notify}
+        />
+      )}
       <div className="video-stage absolute inset-0 z-0 isolate overflow-hidden bg-black">
         {slots.map((slot) => {
           const isActive = slot === swap.activeSlot

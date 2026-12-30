@@ -13,8 +13,11 @@ export function usePlayback(
   const { platform } = useRuntime()
   const [playing, setPlaying] = useState<Playing>()
   const playerVisible = !!playing && playing.presentation !== 'pip-browsing'
-  const setPictureInPicture = useCallback((active: boolean) => {
-    setPlaying((current) => current && { ...current, presentation: active ? 'pip' : 'inline' })
+  const setPictureInPicture = useCallback((active: boolean, stopped = false) => {
+    setPlaying((current) => {
+      if (!current || (stopped && current.presentation === 'pip-browsing')) return undefined
+      return { ...current, presentation: active ? 'pip' : 'inline' }
+    })
   }, [])
   const revokers = useRef<(() => void)[]>([])
   function releaseBlobs() {
@@ -23,6 +26,9 @@ export function usePlayback(
   }
 
   useEffect(() => releaseBlobs, [])
+  useEffect(() => {
+    if (!playing) releaseBlobs()
+  }, [playing])
 
   const returnFocus = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -60,7 +66,6 @@ export function usePlayback(
       return
     }
     setPlaying(undefined)
-    releaseBlobs()
   }
 
   async function choose() {

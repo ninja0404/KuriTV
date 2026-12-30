@@ -3601,6 +3601,77 @@ async function fulfillRangeVideo(route, buffer, contentType = 'video/webm') {
   })
 }
 
+test('desktop 独立画中画复用原视频，支持缩放、浏览、还原和关闭', async (t) => {
+  const { page, button } = await openApp(t, 'desktop')
+  await page.addInitScript(() => {
+    window.isTauri = true
+    const api = window.__TAURI_INTERNALS__
+    const invoke = api.invoke
+    api.metadata = { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } }
+    const open = window.open
+    window.open = (...args) => (window.picture = open(...args))
+    window.sizes = []
+    api.invoke = async (command, args) => {
+      if (command === 'plugin:window|is_fullscreen' || command === 'plugin:window|is_always_on_top') return false
+      if (command === 'plugin:window|is_focused') return false
+      if (command === 'picture_size') return window.sizes.push(args)
+      if (command === 'picture_close') return window.picture.close()
+      return invoke(command, args)
+    }
+  })
+  const clip = await readFile(new URL('./fixtures/seek.mp4', import.meta.url))
+  await page.route('**/media?*', (route) => fulfillRangeVideo(route, clip, 'video/mp4'))
+  await page.reload()
+  await openAnime(button)
+  await button('播放 星轨').click()
+  const video = page.locator('video')
+  await expect.poll(() => video.evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true)
+  await video.evaluate((v) => { window.originalVideo = v })
+  async function open() {
+    const ready = page.waitForEvent('popup')
+    await button('画中画').click()
+    const popup = await ready
+    await expect(popup.locator('canvas')).toBeVisible()
+    await expect(popup.locator('video')).toHaveCount(0)
+    await expect(button('返回')).toBeVisible()
+    return popup
+  }
+  const popup = await open()
+  expect(await page.evaluate(() => window.sizes[0].ratio)).toBe(1)
+  const width = await popup.evaluate(() => innerWidth)
+  await popup.mouse.move(10, 10)
+  await popup.mouse.down()
+  await popup.mouse.move(4, 4)
+  await popup.mouse.move(30, 30)
+  await popup.mouse.up()
+  const sizes = await page.evaluate(() => window.sizes.flatMap(({ resize }) => resize ? [resize] : []))
+  expect(sizes[0]).toEqual(['nw', width + 6])
+  expect(sizes.at(-1)).toEqual(['nw', width - 20])
+  await button('返回').click()
+  const search = page.getByRole('combobox', { name: '搜索影片' })
+  await search.fill('山海')
+  await search.press('Enter')
+  await expect(button('返回频道')).toBeVisible()
+  await popup.mouse.move(120, 90)
+  await popup.getByRole('button', { name: '暂停' }).click()
+  await expect(video).toHaveJSProperty('paused', true)
+  const position = await video.evaluate((v) => v.currentTime)
+  await popup.getByRole('button', { name: '快进 10 秒' }).click()
+  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeCloseTo(position + 10, 1)
+  await popup.getByRole('slider', { name: '播放进度' }).click()
+  await expect.poll(() => video.evaluate((v) => v.currentTime / v.duration)).toBeCloseTo(0.5, 1)
+  await popup.getByRole('button', { name: '播放', exact: true }).click()
+  await popup.getByRole('button', { name: '返回播放器' }).click()
+  await expect(button('画中画')).toBeVisible()
+  expect(await video.evaluate((v) => v === window.originalVideo && !v.paused)).toBe(true)
+  const again = await open()
+  await button('返回').click()
+  await again.getByRole('button', { name: '关闭画中画' }).click()
+  await expect(video).toHaveCount(0)
+  await expect(button('返回频道')).toBeVisible()
+  expect(await page.evaluate(() => window.originalVideo.paused)).toBe(true)
+})
+
 for (const app of ['web', 'desktop']) {
   test(app + ' 画中画保留播放页，主动返回后可边播边搜，恢复和换片不串播', async (t) => {
     const { page, button } = await openApp(t, app)

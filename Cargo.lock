@@ -2240,6 +2240,7 @@ dependencies = [
  "kuritv-media",
  "kuritv-net",
  "kuritv-router",
+ "objc2-app-kit",
  "objc2-foundation",
  "objc2-web-kit",
  "open",
