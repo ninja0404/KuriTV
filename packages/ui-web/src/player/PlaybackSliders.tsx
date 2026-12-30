@@ -8,10 +8,13 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react'
-import { Volume2, VolumeX } from 'lucide-react'
+import { Volume1, Volume2, VolumeX } from 'lucide-react'
+import { AnimatePresence, useReducedMotion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { clock, timelinePosition } from '@kuritv/core'
 import { mergeSpans, type MediaSpan } from '@kuritv/player-web'
 import { Icon } from '../components'
+import { appleSpring, instantTransition } from '../lib/motion'
 
 const thumbSize = 12
 const dragThreshold = 4
@@ -196,6 +199,43 @@ export function Timeline({
         }}
       />
     </div>
+  )
+}
+
+export function VolumeHud({ visible, volume }: { visible: boolean; volume: number }) {
+  const prefersReduced = useReducedMotion()
+  const percent = Math.round(Math.max(0, Math.min(1, volume)) * 100)
+  const IconGlyph = percent === 0 ? VolumeX : percent < 50 ? Volume1 : Volume2
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          key="volume-hud"
+          role="status"
+          aria-live="polite"
+          aria-label={percent === 0 ? '已静音' : '音量 ' + percent + '%'}
+          data-volume-hud={percent}
+          className="volume-hud swap-pill pointer-events-none inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#18191fe8] px-3.5 py-2 text-[13px] leading-none font-medium tabular-nums text-[#f6f5f1] shadow-[0_8px_28px_#0007]"
+          initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.94 }}
+          animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+          transition={prefersReduced ? instantTransition : appleSpring.pill}
+        >
+          <IconGlyph
+            size={16}
+            aria-hidden="true"
+            className={percent === 0 ? 'shrink-0 text-muted' : 'shrink-0 text-white'}
+          />
+          <span className="h-1 w-[96px] overflow-hidden rounded-full bg-white/18" aria-hidden="true">
+            <span
+              className="block h-full rounded-full bg-accent transition-[width] duration-75 ease-out"
+              style={{ width: percent + '%' }}
+            />
+          </span>
+          <span className="min-w-[36px] text-right">{percent === 0 ? '静音' : percent + '%'}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 

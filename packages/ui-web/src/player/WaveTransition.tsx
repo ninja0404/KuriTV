@@ -137,62 +137,60 @@ export function SwapPill({
     : 'none'
 
   return (
-    <div className="swap-pill-anchor pointer-events-none absolute top-[66px] right-4 left-4 z-[4] flex justify-center">
-      <AnimatePresence mode="wait">
-        {notice && (
-          <motion.div
-            key={key}
-            role="status"
-            aria-live="polite"
-            data-swap-status={notice.kind}
-            className={cn(
-              'swap-pill inline-flex max-w-[min(460px,calc(100vw-32px))] items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] leading-snug font-medium tabular-nums shadow-[0_8px_28px_#0007]',
-              notice.kind === 'preparing' &&
-                'pointer-events-auto border-white/15 bg-[#18191fe8] text-[#f3f3f7] pr-2',
-              notice.kind === 'succeeded' &&
-                'pointer-events-none border-[#ffad7645] bg-[#1b1918e8] text-[#fff3e8]',
-              notice.kind === 'failed' &&
-                'pointer-events-none border-[#ff9e8a45] bg-[#21191ae8] text-[#ffd4cb]',
-            )}
-            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.94 }}
-            animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
-            transition={prefersReduced ? instantTransition : appleSpring.pill}
-          >
-            {notice.kind === 'preparing' && (
-              <>
-                <span className="swap-pill-dot" aria-hidden="true" />
-                <LoaderCircle size={14} className="spin shrink-0 text-accent" aria-hidden="true" />
-                <span className="truncate">正在准备 {notice.label}…</span>
-                <button
-                  type="button"
-                  className="swap-pill-cancel ml-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[#bdbec7] transition-colors hover:bg-white/12 hover:text-white"
-                  aria-label="取消切换"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onCancel()
-                  }}
-                >
-                  <X size={13} />
-                </button>
-              </>
-            )}
-            {notice.kind === 'succeeded' && (
-              <>
-                <Check size={14} className="shrink-0 text-accent" aria-hidden="true" />
-                <span className="truncate">已切换至 {notice.label}</span>
-              </>
-            )}
-            {notice.kind === 'failed' && (
-              <>
-                <AlertCircle size={14} className="shrink-0 text-[#ff9e8a]" aria-hidden="true" />
-                <span className="truncate">{notice.message}</span>
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <AnimatePresence mode="wait">
+      {notice && (
+        <motion.div
+          key={key}
+          role="status"
+          aria-live="polite"
+          data-swap-status={notice.kind}
+          className={cn(
+            'swap-pill inline-flex max-w-[min(460px,calc(100vw-32px))] items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] leading-snug font-medium tabular-nums shadow-[0_8px_28px_#0007]',
+            notice.kind === 'preparing' &&
+              'pointer-events-auto border-white/15 bg-[#18191fe8] text-[#f3f3f7] pr-2',
+            notice.kind === 'succeeded' &&
+              'pointer-events-none border-[#ffad7645] bg-[#1b1918e8] text-[#fff3e8]',
+            notice.kind === 'failed' &&
+              'pointer-events-none border-[#ff9e8a45] bg-[#21191ae8] text-[#ffd4cb]',
+          )}
+          initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.94 }}
+          animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+          transition={prefersReduced ? instantTransition : appleSpring.pill}
+        >
+          {notice.kind === 'preparing' && (
+            <>
+              <span className="swap-pill-dot" aria-hidden="true" />
+              <LoaderCircle size={14} className="spin shrink-0 text-accent" aria-hidden="true" />
+              <span className="truncate">正在准备 {notice.label}…</span>
+              <button
+                type="button"
+                className="swap-pill-cancel ml-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[#bdbec7] transition-colors hover:bg-white/12 hover:text-white"
+                aria-label="取消切换"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onCancel()
+                }}
+              >
+                <X size={13} />
+              </button>
+            </>
+          )}
+          {notice.kind === 'succeeded' && (
+            <>
+              <Check size={14} className="shrink-0 text-accent" aria-hidden="true" />
+              <span className="truncate">已切换至 {notice.label}</span>
+            </>
+          )}
+          {notice.kind === 'failed' && (
+            <>
+              <AlertCircle size={14} className="shrink-0 text-[#ff9e8a]" aria-hidden="true" />
+              <span className="truncate">{notice.message}</span>
+            </>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

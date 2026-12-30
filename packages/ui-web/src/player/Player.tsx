@@ -25,7 +25,7 @@ import type { MediaSpan, PlaybackSession, PlaybackEventHandlers, SlotId } from '
 import { FloatingPlayer } from './FloatingPlayer'
 import { usePlayerWindow } from './usePlayerWindow'
 import { SubtitleButton, SubtitleOptions, SubtitleTrack, useAssRenderer, useSubtitles } from './Subtitles'
-import { Timeline, VolumeControl, useScrub } from './PlaybackSliders'
+import { Timeline, VolumeControl, VolumeHud, useScrub } from './PlaybackSliders'
 import { SpeedControl } from './SpeedControl'
 import { usePlayerShortcuts } from './usePlayerShortcuts'
 import { TrackOptions, useTracks } from './TrackOptions'
@@ -202,6 +202,8 @@ export function Player({
   const pendingTap = useRef(0)
   const skipTimer = useRef(0)
   const [jump, setJump] = useState<{ from: number; to: number }>()
+  const volumeHudTimer = useRef(0)
+  const [volumeHud, setVolumeHud] = useState(false)
   const live = isLiveSourceKind(film.source.kind)
   const recoverPlayback = useEffectEvent(() => plan.recover())
   const computeSegmentedForUrl = (targetUrl: string, targetIsHls: boolean, targetSpeed: number) =>
@@ -544,6 +546,7 @@ export function Player({
       clearTimeout(idleTimer.current)
       clearTimeout(skipTimer.current)
       clearTimeout(clickTimer.current)
+      clearTimeout(volumeHudTimer.current)
     },
     [],
   )
@@ -781,6 +784,11 @@ export function Player({
     clearTimeout(skipTimer.current)
     skipTimer.current = window.setTimeout(() => setJump(undefined), 800)
   }
+  function showVolumeHud() {
+    setVolumeHud(true)
+    clearTimeout(volumeHudTimer.current)
+    volumeHudTimer.current = window.setTimeout(() => setVolumeHud(false), 1200)
+  }
   function setVol(value: number) {
     const level = Math.round(Math.max(0, Math.min(1, value)) * 100) / 100
     setSound((s) => ({ level: level || s.level, muted: level === 0 }))
@@ -905,9 +913,18 @@ export function Player({
           ' ': toggle,
           arrowleft: () => skip(-10),
           arrowright: () => skip(10),
-          arrowup: () => setVol(vol + 0.05),
-          arrowdown: () => setVol(vol - 0.05),
-          m: mute,
+          arrowup: () => {
+            setVol(vol + 0.05)
+            showVolumeHud()
+          },
+          arrowdown: () => {
+            setVol(vol - 0.05)
+            showVolumeHud()
+          },
+          m: () => {
+            mute()
+            showVolumeHud()
+          },
           f: full,
           a: () => mark(),
           b: () => mark(true),
@@ -920,7 +937,11 @@ export function Player({
           '.': () => advanceFrame(1),
         },
     (key) => {
-      if (visibility === 'visible' || (key !== 'arrowleft' && key !== 'arrowright')) wake()
+      if (
+        visibility === 'visible' ||
+        (key !== 'arrowleft' && key !== 'arrowright' && key !== 'arrowup' && key !== 'arrowdown' && key !== 'm')
+      )
+        wake()
     },
   )
   const show = !!(
@@ -1124,7 +1145,10 @@ export function Player({
         })}
         <WaveSheen reveal={swap.reveal} />
       </div>
-      <SwapPill notice={swap.notice} onCancel={cancelActiveSwitch} />
+      <div className="swap-pill-anchor pointer-events-none absolute top-[66px] right-4 left-4 z-[4] flex flex-col items-center gap-2">
+        <SwapPill notice={swap.notice} onCancel={cancelActiveSwitch} />
+        <VolumeHud visible={volumeHud && !loadingIssue} volume={vol} />
+      </div>
       {subtitles.enabled && subtitles.source && captionText && (
         <div className="caption-overlay pointer-events-none absolute z-[1] text-center text-[clamp(17px,2.1vw,38px)] leading-[1.65] font-[540] text-white [text-shadow:0_1px_3px_#000,0_0_6px_#000]">
           <span>{captionText}</span>

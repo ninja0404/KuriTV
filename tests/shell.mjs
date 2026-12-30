@@ -5736,3 +5736,61 @@ test('web 短剧默认全部入口、清晰区分全剧合集/仅1集/续播总�
   await expect(dialog.locator('.episodes button')).toHaveCount(3)
   await expect(dialog.getByRole('button', { name: '第03集' })).toBeVisible()
 })
+
+test('web 播放页按键调音量与静音在画面上方居中显示音量提示并自动收起', async (t) => {
+  const { page, button } = await openApp(t)
+  const clip = await readFile(new URL('./fixtures/seek.mp4', import.meta.url))
+  await seedLibrary(page, {
+    favorites: [
+      {
+        ...multiQualityFilm,
+        source: { kind: 'link', name: '网络视频', url: '' },
+        lines: [{ name: '网络视频', episodes: [{ name: '正片', url: 'https://video.test/volume.mp4' }] }],
+      },
+    ],
+  })
+  await page.route('**/api/media?*', (route) => {
+    const parsed = new URL(route.request().url())
+    if (parsed.searchParams.has('image')) return route.continue()
+    return fulfillRangeVideo(route, clip, 'video/mp4')
+  })
+  await page.reload()
+
+  await button('我的收藏').click()
+  await button('播放 ' + multiQualityFilm.title).click()
+  await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2)
+
+  const hud = page.locator('[data-volume-hud]')
+  await expect(hud).toHaveCount(0)
+
+  const slider = page.getByLabel('音量', { exact: true })
+  await slider.fill('0.5')
+  await slider.evaluate((el) => el.blur())
+  await expect(hud).toHaveCount(0)
+
+  await page.keyboard.press('ArrowUp')
+  await expect(hud).toBeVisible()
+  await expect(hud).toHaveAttribute('data-volume-hud', '55')
+  await expect(hud).toContainText('55%')
+
+  const box = await hud.boundingBox()
+  const viewport = page.viewportSize()
+  expect(box).not.toBeNull()
+  expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(6)
+  expect(box.y).toBeGreaterThanOrEqual(56)
+  expect(box.y).toBeLessThanOrEqual(96)
+
+  await page.keyboard.press('ArrowDown')
+  await expect(hud).toHaveAttribute('data-volume-hud', '50')
+  await expect(hud).toContainText('50%')
+
+  await page.keyboard.press('m')
+  await expect(hud).toHaveAttribute('data-volume-hud', '0')
+  await expect(hud).toContainText('静音')
+
+  await page.keyboard.press('m')
+  await expect(hud).toHaveAttribute('data-volume-hud', '50')
+  await expect(hud).toContainText('50%')
+
+  await expect(hud).toHaveCount(0, { timeout: 2500 })
+})
