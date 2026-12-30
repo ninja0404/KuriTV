@@ -110,14 +110,32 @@ describe('频道请求分配', () => {
     ])
   })
 
-  it.each(['电视剧', '电影', '动漫', '综艺'])('%s 全部覆盖每个子类一次并分散到不同站点', (page) => {
+  it.each(['电视剧', '电影', '短剧', '动漫', '综艺'])('%s 全部覆盖每个子类一次并分散到不同站点', (page) => {
     const requests = channelRequests(page, catalogSources, '全部')
-    expect(requests.map((r) => r.category)).toEqual(categoriesFor(page))
+    const expected = categoriesFor(page)
+    expect(requests.slice(0, expected.length).map((r) => r.category)).toEqual(expected)
     expect(requests.length).toBeLessThanOrEqual(10)
     expect(new Set(requests.map((r) => r.source.url)).size).toBe(requests.length)
     for (const { source, category } of requests) {
       expect(category && source.categories?.[category]).toBeGreaterThan(0)
     }
+  })
+
+  it('短剧全部同时纳入通用短剧片源，且仅启用通用源时仍可正常拉流和兜底', () => {
+    const enabledDefaults = defaultSources.filter((s) => s.enabled).map(toSource)
+    const allRequests = channelRequests('短剧', enabledDefaults, '全部')
+    expect(allRequests.length).toBe(10)
+    expect(allRequests.some((r) => r.category === '短剧')).toBe(true)
+    expect(allRequests.some((r) => r.source.name === '如意资源' && r.category === '短剧')).toBe(true)
+
+    const generalOnly = [cms('ruyi', { 短剧: 46 }), cms('ffzy', { 短剧: 36 })]
+    expect(channelRequests('短剧', generalOnly, '全部')).toEqual([
+      { source: generalOnly[0], category: '短剧' },
+      { source: generalOnly[1], category: '短剧' },
+    ])
+    const fallback = channelRequests('短剧', generalOnly, '反转爽剧')
+    expect(fallback).toHaveLength(2)
+    expect(fallback[0]).toMatchObject({ source: generalOnly[0], categoryId: 46, fallbackParent: true })
   })
 
   it('保留稀缺分类的唯一片源，并按频道顺序返回', () => {

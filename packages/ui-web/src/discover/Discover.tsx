@@ -532,10 +532,7 @@ export function Discover({
 
   function changeCategory(next: string) {
     if (next === category) return
-    updateFilters({
-      selected: next,
-      criteria: page === '短剧' ? {} : criteria,
-    })
+    updateFilters({ selected: next })
     setInspected(undefined)
   }
 

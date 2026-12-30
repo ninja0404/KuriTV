@@ -5,6 +5,7 @@ import { categoriesFor, types } from '../packages/core/src/categories'
 import { channelMatches, channelFilms } from '../packages/core/src/channel'
 import { downloadRates } from '../packages/core/src/downloads'
 import {
+  matchingWorkMembers,
   mergeCatalogGroups,
   releaseDate,
   savedFilm,
@@ -62,7 +63,6 @@ describe('媒体模型', () => {
       categoriesFor(label).map((type) => defaults.map((s) => s.categories![type]))
     expect(ids('短剧')).toEqual([
       [47, 42],
-      [30, 27],
       [43, 38],
       [45, 40],
       [44, 39],
@@ -80,12 +80,13 @@ describe('媒体模型', () => {
     expect(ids('纪录片')).toEqual([[16, 5]])
     expect(categoriesFor('搜索')).toEqual([])
     expect(categoriesFor('直播')).toEqual([])
-    expect(defaultSources.find((s) => s.name === '非凡资源')?.categories?.分集短剧).toBe(36)
+    expect(defaultSources.find((s) => s.name === '非凡资源')?.categories?.短剧).toBe(36)
     expect(defaultSources.find((s) => s.name === '西瓜资源')?.categories?.反转爽剧).toBe(42)
     expect(defaultSources.find((s) => s.name === '厂长资源')?.categories?.反转爽剧).toBe(503)
     expect(defaultSources.find((s) => s.name === '暴风资源')?.categories?.反转爽剧).toBe(62)
+    expect(defaultSources.find((s) => s.name === '暴风资源')?.categories?.短剧).toBe(58)
     expect(defaultSources.find((s) => s.name === '360 资源')?.categories?.反转爽剧).toBeUndefined()
-    expect(defaultSources.find((s) => s.name === '红牛资源')?.categories?.分集短剧).toBeUndefined()
+    expect(defaultSources.find((s) => s.name === '红牛资源')?.categories?.短剧).toBeUndefined()
 
     expect(defaultSources.length).toBe(48)
     expect(new Set(defaultSources.map((s) => s.name)).size).toBe(defaultSources.length)
@@ -329,6 +330,74 @@ describe('媒体模型', () => {
     expect(merged).toHaveLength(2)
     expect(merged[0].members).toHaveLength(3)
   })
+  it('跨源作品匹配兼容短剧跨年差、无主演源与 & 分隔演员，并隔离同名异剧与漫剧', () => {
+    const s1 = toSource(defaultSources[0])
+    const s2 = toSource(defaultSources[1])
+    const s3 = toSource(defaultSources[2])
+    const base = {
+      ...multiQualityFilm,
+      key: 'w1',
+      title: '玩脱了，随手一撩竟是顶级大佬',
+      year: '2026',
+      genre: '反转爽剧',
+      area: '中国大陆',
+      cast: '左铭＆周嘉怡',
+      note: '全集',
+      source: s1,
+      lines: [{ name: 'wjm3u8', episodes: [{ name: '全集', url: 'https://wj.test/all.m3u8' }] }],
+      canonical: {
+        contentClass: 'feature' as const,
+        primaryKind: 'short_drama' as const,
+        secondaryKinds: [],
+        confidence: 'high' as const,
+        genres: ['反转爽剧'],
+        regions: ['内地'],
+        year: 2026,
+        normTitle: '玩脱了，随手一撩竟是顶级大佬',
+      },
+    }
+    const ruyiSeries = {
+      ...base,
+      key: 'ry1',
+      year: '2025',
+      genre: '短剧',
+      cast: '',
+      source: s2,
+      lines: [
+        {
+          name: 'rym3u8',
+          episodes: [
+            { name: '第01集', url: 'https://ry.test/1.m3u8' },
+            { name: '第02集', url: 'https://ry.test/2.m3u8' },
+          ],
+        },
+      ],
+      canonical: { ...base.canonical, year: 2025 },
+    }
+    const juliangSeries = {
+      ...ruyiSeries,
+      key: 'jl1',
+      title: '玩脱了,随手一撩竟是顶级大佬',
+      year: '2026',
+      cast: '左铭 / 周嘉怡',
+      source: s3,
+      canonical: { ...base.canonical, normTitle: '玩脱了,随手一撩竟是顶级大佬' },
+    }
+    const differentCast = { ...juliangSeries, key: 'bad1', cast: '王五 / 赵六' }
+    const comicDrama = {
+      ...juliangSeries,
+      key: 'bad2',
+      canonical: { ...base.canonical, primaryKind: 'anime' as const },
+    }
+    const season2 = {
+      ...juliangSeries,
+      key: 'bad3',
+      canonical: { ...base.canonical, partKey: 's2' },
+    }
+    const matched = matchingWorkMembers([base], [base, ruyiSeries, juliangSeries, differentCast, comicDrama, season2])
+    expect(matched.map((item) => item.key)).toEqual(['ry1', 'jl1'])
+  })
+
   it('跳过已看完的影片，保留有效进度', () => {
     const e: Entry = { film: multiQualityFilm, line: 0, ep: 0, time: 24, duration: 100 }
     expect(resumeTime(e)).toBe(24)

@@ -1,6 +1,15 @@
 import { memo, useState } from 'react'
 import { Heart, Info, Play, X } from 'lucide-react'
-import { clock, finished, isShortDrama, releaseDate, resumeTime, type Entry, type Film } from '@kuritv/core'
+import {
+  clock,
+  finished,
+  isCollection,
+  isShortDrama,
+  releaseDate,
+  resumeTime,
+  type Entry,
+  type Film,
+} from '@kuritv/core'
 import { Icon } from '../components'
 import { cn } from '../lib/cn'
 import { Artwork } from './Artwork'
@@ -45,11 +54,21 @@ export const Card = memo(function Card({
       ? [date, episode || tags || film.genre]
       : [episode, tags || film.year, !tags && film.genre]
   const multiple = group.find(hasEpisodes)
+  const collection = !multiple
+    ? group.find((item) => item.lines.some((line) => isCollection(item, line)))
+    : undefined
   const liked = actions.liked(film)
   const t = resumeTime(entry)
   const progress = entry && entry.duration > 0 ? Math.min(100, (entry.time / entry.duration) * 100) : 0
-  const badge = short ? dramaFormat(multiple ?? film) : film.note
-  const note = personal ? '' : entry ? (finished(entry) ? '已看完' : clock(t || entry.time)) : badge
+  const badge = short ? dramaFormat(multiple ?? collection ?? film) : film.note
+  const watched = entry
+    ? finished(entry)
+      ? '已看完'
+      : entry.duration > 0
+        ? `${clock(t || entry.time)} / ${clock(entry.duration)}`
+        : clock(t || entry.time)
+    : ''
+  const note = personal ? '' : entry ? watched : badge
   return (
     <article className={cn('card group relative min-w-0 snap-start scroll-ml-1', short && 'short-drama')}>
       <button
@@ -71,7 +90,10 @@ export const Card = memo(function Card({
             </div>
             {progress > 0 && progress < 100 && (
               <div className="track absolute bottom-0 left-0 h-1 w-full bg-black/45">
-                <b className="absolute bottom-0 left-0 h-1 bg-accent" style={{ width: progress + '%' }} />
+                <b
+                  className="absolute bottom-0 left-0 h-1 bg-accent"
+                  style={{ width: Math.max(progress, 2) + '%' }}
+                />
               </div>
             )}
           </div>

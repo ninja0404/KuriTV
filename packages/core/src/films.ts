@@ -65,7 +65,7 @@ export function normalizeTitle(title: string) {
 
 function people(raw = '') {
   return raw
-    .split(/[,，/／、;；|｜\n\t]/)
+    .split(/[,，/／、;；|｜&＆\n\t]/)
     .map((s) => normalizeTitle(s).replace(/[^\p{L}\p{N}]/gu, ''))
     .filter((s) => s && !/^(未知|暂无|内详|不详|佚名|无|待定|null|unknown|none)$/.test(s))
 }
@@ -296,4 +296,52 @@ export function savedFilm(film: Film, options: Film[]): Film {
 
 export function variants(f: Film) {
   return [f, ...(f.alternatives || [])]
+}
+
+function compactTitle(title: string) {
+  return normalizeTitle(title).replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+export function matchingWorkMembers(base: readonly Film[], incoming: readonly Film[]): Film[] {
+  const rep = base[0]
+  if (!rep || rep.source.kind !== 'cms') return []
+  const ref = identity(rep)
+  const refCompact = compactTitle(ref.normTitle)
+  if (!ref.normTitle || ref.bucket === 'live' || ref.bucket === 'archive') return []
+
+  const workId = groupId(rep)
+  const seen = new Set(base.map(filmId))
+  const baseDoubans = new Set(base.map((f) => validDoubanId(f.douban)).filter((v): v is string => !!v))
+  const baseYears = base.map((f) => identity(f).year).filter((y): y is number => y !== undefined)
+  const baseCast = new Set(base.flatMap((f) => people(f.cast)))
+  const matched: Film[] = []
+
+  for (const candidate of incoming) {
+    if (candidate.source.kind !== 'cms' || !candidate.lines.some((line) => line.episodes.length > 0)) continue
+    const id = filmId(candidate)
+    if (seen.has(id)) continue
+    const cand = identity(candidate)
+    if (cand.bucket !== ref.bucket || cand.partKey !== ref.partKey) continue
+
+    const candDouban = validDoubanId(candidate.douban)
+    if (baseDoubans.size > 0 && candDouban && !baseDoubans.has(candDouban)) continue
+
+    const candCompact = compactTitle(cand.normTitle)
+    const titleMatched =
+      cand.normTitle === ref.normTitle || (refCompact.length > 0 && candCompact === refCompact)
+    if (!titleMatched) continue
+
+    if (baseYears.length > 0 && cand.year !== undefined) {
+      if (!baseYears.some((year) => Math.abs(year - cand.year!) <= 1)) continue
+    }
+
+    if (ref.bucket === 'short_drama' && baseCast.size > 0) {
+      const candCast = people(candidate.cast)
+      if (candCast.length > 0 && !candCast.some((name) => baseCast.has(name))) continue
+    }
+
+    seen.add(id)
+    matched.push(candidate.workId === workId ? candidate : { ...candidate, workId })
+  }
+  return matched
 }

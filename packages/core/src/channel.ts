@@ -107,9 +107,9 @@ export function channelRequests(
     for (const source of cmsSources) {
       if (usedUrls.has(source.url)) continue
       const taxonomy = getTaxonomy(taxonomies, source.url)
-      const parentId = taxonomy?.parents[page]
+      const parentId = taxonomy?.parents[page] ?? (page === '短剧' ? source.categories?.短剧 : undefined)
       if (!parentId || !Number.isInteger(parentId) || parentId <= 0) continue
-      const children = validPositiveIds(taxonomy.childrenByParent[String(parentId)])
+      const children = validPositiveIds(taxonomy?.childrenByParent[String(parentId)])
       const req: ChannelRequest = {
         source,
         categoryId: parentId,
@@ -147,6 +147,16 @@ export function channelRequests(
     const represented = new Set(assigned.map((r) => r.source.url))
     for (const source of cmsSources) {
       if (represented.has(source.url)) continue
+      if (page === '短剧') {
+        const generalIds = directIdsFor(source, '短剧', taxonomies)
+        if (generalIds.length) {
+          const room = 10 - assigned.length
+          assigned.push(...directRequests(source, '短剧', generalIds.slice(0, room)))
+          represented.add(source.url)
+          if (assigned.length >= 10) break
+          continue
+        }
+      }
       const taxonomy = getTaxonomy(taxonomies, source.url)
       const parentId = taxonomy?.parents[page]
       if (!parentId || !Number.isInteger(parentId) || parentId <= 0) continue

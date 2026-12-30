@@ -361,7 +361,7 @@ export function primaryFacetFor(page: string): PrimaryFacet | null {
     case '电视剧':
       return { label: '地区', options: ['全部', ...types.电视剧] }
     case '短剧':
-      return { label: '题材', options: types.短剧 }
+      return { label: '题材', options: ['全部', ...types.短剧] }
     case '动漫':
       return { label: '分类', options: ['全部', ...types.动漫] }
     case '综艺':

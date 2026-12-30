@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { types, type Category } from './categories'
+import { extraCategories, types, type Category } from './categories'
 import { isReleaseDate } from './films'
 import { speeds } from './playback'
 import { isLocalSourceKind, requiresLineResolutionKind } from './sources'
@@ -23,7 +23,7 @@ import type {
   SourceTaxonomy,
 } from './model'
 
-const allCategories = Object.values(types).flat() as Category[]
+const allCategories = [...Object.values(types).flat(), ...extraCategories] as Category[]
 const categorySet = new Set<string>(allCategories)
 const remoteKindValues = ['cms', 'm3u', 'archive', 'nasa'] as const satisfies readonly RemoteKind[]
 const kindValues = [

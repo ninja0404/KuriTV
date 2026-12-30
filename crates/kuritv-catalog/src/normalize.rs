@@ -1850,7 +1850,9 @@ const PLACEHOLDER_PEOPLE: &[&str] = &[
 pub fn split_people(raw: &str) -> Vec<String> {
     let simp = to_simplified(raw);
     let mut out = Vec::new();
-    for part in simp.split([',', '，', '/', '／', '、', ';', '；', '|', '｜', '\n', '\t']) {
+    for part in simp.split([
+        ',', '，', '/', '／', '、', ';', '；', '|', '｜', '&', '＆', '\n', '\t',
+    ]) {
         let cleaned = part.trim();
         let lower = cleaned.to_ascii_lowercase();
         if cleaned.is_empty()

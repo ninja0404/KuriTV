@@ -1,4 +1,4 @@
-export { channels, liveGroups, types, type Category, categoriesFor } from './categories'
+export { channels, extraCategories, liveGroups, types, type Category, categoriesFor } from './categories'
 export {
   channelFilms,
   channelMatches,
@@ -75,6 +75,7 @@ export {
   filmId,
   groupId,
   sameWork,
+  matchingWorkMembers,
   validDoubanId,
   parseFilmYear,
   normalizeTitle,

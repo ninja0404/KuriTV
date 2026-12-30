@@ -1788,9 +1788,34 @@ mod tests {
                     type_pid: 0,
                     type_name: "反转爽文".into(),
                 },
+                RawCategory {
+                    type_id: 58,
+                    type_pid: 0,
+                    type_name: "短剧大全".into(),
+                },
             ],
         );
         assert_eq!(tax.categories.get("反转爽剧"), Some(&vec![42, 62]));
+        assert_eq!(tax.categories.get("短剧"), Some(&vec![36, 58]));
+
+        let mut wujin = make_film("wj1", "玩脱了，随手一撩竟是顶级大佬", "反转爽剧");
+        wujin.year = "2026".into();
+        wujin.area = "中国大陆".into();
+        wujin.cast = "左铭＆周嘉怡".into();
+        let mut juliang = make_film("jl1", "玩脱了，随手一撩竟是顶级大佬", "反转爽剧");
+        juliang.year = "2026".into();
+        juliang.area = "中国大陆".into();
+        juliang.cast = "左铭 / 周嘉怡".into();
+        let merged = aggregate_groups(
+            &[
+                (src("无尽", "https://wj.test/vod"), wujin),
+                (src("巨量", "https://jl.test/vod"), juliang),
+            ],
+            "玩脱了，随手一撩竟是顶级大佬",
+            SearchMode::Search,
+        );
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].members.len(), 2);
 
         let mut film = make_film("fsw", "我的老公是少帅", "反转爽文");
         film.area = "大陆".into();

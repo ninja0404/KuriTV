@@ -5440,3 +5440,292 @@ test('web 电影带旧片源观看进度从频道点进播放不报未找到集�
   expect(playedUrls.every((url) => url.includes('mud-1080.mp4'))).toBe(true)
   await expect.poll(() => page.locator('video').first().evaluate((v) => v.currentTime)).toBeLessThan(15)
 })
+
+test('web 短剧默认全部入口、清晰区分全剧合集/仅1集/续播总时长，详情页支持按需查找分集', async (t) => {
+  const { page, button, mountStream } = await openApp(t)
+  const themedSource = {
+    name: '题材合集源',
+    kind: 'cms',
+    url: 'https://short-themed.test/api.php/provide/vod/',
+    categories: { 反转爽剧: 55 },
+    enabled: true,
+  }
+  const generalSource = {
+    name: '通用分集源',
+    kind: 'cms',
+    url: 'https://short-general.test/api.php/provide/vod/',
+    categories: { 短剧: 46 },
+    enabled: true,
+  }
+  const watchedCollection = {
+    key: 'sd-watched',
+    title: '联姻对象竟是死对头',
+    year: '2026',
+    genre: '反转爽剧',
+    area: '中国大陆',
+    cast: '一航＆余茵',
+    image: poster,
+    summary: '',
+    note: '全集',
+    source: { name: themedSource.name, kind: 'cms', url: themedSource.url, categories: themedSource.categories },
+    lines: [{ name: 'wjm3u8', episodes: [{ name: '全集', url: 'https://short-themed.test/sd-watched.mp4' }] }],
+    canonical: {
+      contentClass: 'feature',
+      primaryKind: 'short_drama',
+      secondaryKinds: [],
+      confidence: 'high',
+      genres: ['反转爽剧'],
+      regions: ['内地'],
+      year: 2026,
+      normTitle: '联姻对象竟是死对头',
+    },
+  }
+  await seedLibrary(page, {
+    sources: [themedSource, generalSource],
+    history: [{ film: watchedCollection, line: 0, ep: 0, time: 3, duration: 8462 }],
+  })
+
+  const searchCalls = []
+  await mountStream((payload, emit) => {
+    if (payload.mode === 'search') {
+      searchCalls.push(payload.query)
+      payload.queries.forEach((q, index) => {
+        if (q.url === generalSource.url && payload.query === '玩脱了，随手一撩竟是顶级大佬') {
+          emit('batch', {
+            index,
+            kind: q.kind,
+            url: q.url,
+            films: [
+              {
+                key: 'sd-lookup-series',
+                title: '玩脱了，随手一撩竟是顶级大佬',
+                year: '2025',
+                genre: '短剧',
+                area: '内地',
+                cast: '',
+                image: poster,
+                summary: '',
+                note: '已完结',
+                lines: [
+                  {
+                    name: 'rym3u8',
+                    episodes: [
+                      { name: '第01集', url: 'https://short-general.test/ep1.mp4' },
+                      { name: '第02集', url: 'https://short-general.test/ep2.mp4' },
+                      { name: '第03集', url: 'https://short-general.test/ep3.mp4' },
+                    ],
+                  },
+                ],
+                canonical: {
+                  contentClass: 'feature',
+                  primaryKind: 'short_drama',
+                  secondaryKinds: [],
+                  confidence: 'high',
+                  genres: [],
+                  regions: ['内地'],
+                  year: 2025,
+                  normTitle: '玩脱了，随手一撩竟是顶级大佬',
+                },
+              },
+              {
+                key: 'sd-wrong-cast',
+                title: '玩脱了，随手一撩竟是顶级大佬',
+                year: '2026',
+                genre: '反转爽剧',
+                area: '内地',
+                cast: '无关演员',
+                image: poster,
+                summary: '',
+                note: '已完结',
+                lines: [
+                  {
+                    name: 'wrong',
+                    episodes: [
+                      { name: '第01集', url: 'https://short-general.test/wrong1.mp4' },
+                      { name: '第02集', url: 'https://short-general.test/wrong2.mp4' },
+                    ],
+                  },
+                ],
+                canonical: {
+                  contentClass: 'feature',
+                  primaryKind: 'short_drama',
+                  secondaryKinds: [],
+                  confidence: 'high',
+                  genres: ['反转爽剧'],
+                  regions: ['内地'],
+                  year: 2026,
+                  normTitle: '玩脱了，随手一撩竟是顶级大佬',
+                },
+              },
+            ],
+          })
+        } else {
+          emit('batch', { index, kind: q.kind, url: q.url, films: [] })
+        }
+      })
+      return
+    }
+
+    payload.queries.forEach((q, index) => {
+      if (q.page !== 1) {
+        emit('batch', { index, kind: q.kind, url: q.url, category: q.category ?? undefined, films: [] })
+        return
+      }
+      if (q.url === themedSource.url && q.category === 55) {
+        emit('batch', {
+          index,
+          kind: q.kind,
+          url: q.url,
+          category: 55,
+          films: [
+            watchedCollection,
+            {
+              key: 'sd-compiled-count',
+              title: '全集带集数短剧',
+              year: '2026',
+              genre: '反转爽剧',
+              area: '中国大陆',
+              cast: '张三',
+              image: poster,
+              summary: '',
+              note: '全84集（合全集）',
+              lines: [{ name: 'wjm3u8', episodes: [{ name: '合全集', url: 'https://short-themed.test/84.mp4' }] }],
+              canonical: {
+                contentClass: 'feature',
+                primaryKind: 'short_drama',
+                secondaryKinds: [],
+                confidence: 'high',
+                genres: ['反转爽剧'],
+                regions: ['内地'],
+                year: 2026,
+                normTitle: '全集带集数短剧',
+              },
+            },
+            {
+              key: 'sd-collection',
+              title: '玩脱了，随手一撩竟是顶级大佬',
+              year: '2026',
+              genre: '反转爽剧',
+              area: '中国大陆',
+              cast: '左铭＆周嘉怡',
+              image: poster,
+              summary: '',
+              note: '全集',
+              lines: [{ name: 'wjm3u8', episodes: [{ name: '全集', url: 'https://short-themed.test/all.mp4' }] }],
+              canonical: {
+                contentClass: 'feature',
+                primaryKind: 'short_drama',
+                secondaryKinds: [],
+                confidence: 'high',
+                genres: ['反转爽剧'],
+                regions: ['内地'],
+                year: 2026,
+                normTitle: '玩脱了，随手一撩竟是顶级大佬',
+              },
+            },
+            {
+              key: 'sd-stub',
+              title: '疑似残片短剧',
+              year: '2026',
+              genre: '反转爽剧',
+              area: '中国大陆',
+              cast: '李四',
+              image: poster,
+              summary: '',
+              note: '已完结',
+              lines: [{ name: 'wjm3u8', episodes: [{ name: '第01集', url: 'https://short-themed.test/ep1.mp4' }] }],
+              canonical: {
+                contentClass: 'feature',
+                primaryKind: 'short_drama',
+                secondaryKinds: [],
+                confidence: 'high',
+                genres: ['反转爽剧'],
+                regions: ['内地'],
+                year: 2026,
+                normTitle: '疑似残片短剧',
+              },
+            },
+          ],
+        })
+      } else if (q.url === generalSource.url && q.category === 46) {
+        emit('batch', {
+          index,
+          kind: q.kind,
+          url: q.url,
+          category: 46,
+          films: [
+            {
+              key: 'sd-general-multi',
+              title: '通用源分集短剧',
+              year: '2026',
+              genre: '短剧',
+              area: '内地',
+              cast: '王五',
+              image: poster,
+              summary: '',
+              note: '已完结',
+              lines: [
+                {
+                  name: 'rym3u8',
+                  episodes: [
+                    { name: '第01集', url: 'https://short-general.test/g1.mp4' },
+                    { name: '第02集', url: 'https://short-general.test/g2.mp4' },
+                  ],
+                },
+              ],
+              canonical: {
+                contentClass: 'feature',
+                primaryKind: 'short_drama',
+                secondaryKinds: [],
+                confidence: 'high',
+                genres: [],
+                regions: ['内地'],
+                year: 2026,
+                normTitle: '通用源分集短剧',
+              },
+            },
+          ],
+        })
+      } else {
+        emit('batch', { index, kind: q.kind, url: q.url, category: q.category ?? undefined, films: [] })
+      }
+    })
+  })
+  await page.reload()
+
+  await button('短剧').click()
+  const filters = page.locator('.catalog-filters')
+  await expect(filters.getByRole('button', { name: '题材', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(filters.getByRole('button', { name: '分集短剧' })).toHaveCount(0)
+
+  const watchedCard = page.locator('.card').filter({ has: button('播放 联姻对象竟是死对头') })
+  await expect(watchedCard.locator('.badge')).toHaveText('00:03 / 2:21:02')
+  const countCard = page.locator('.card').filter({ has: button('播放 全集带集数短剧') })
+  await expect(countCard.locator('.badge')).toHaveText('全84集 · 合集')
+  const collectionCard = page.locator('.card').filter({ has: button('播放 玩脱了，随手一撩竟是顶级大佬') })
+  await expect(collectionCard.locator('.badge')).toHaveText('全剧合集')
+  const stubCard = page.locator('.card').filter({ has: button('播放 疑似残片短剧') })
+  await expect(stubCard.locator('.badge')).toHaveText('仅 1 集')
+  const generalCard = page.locator('.card').filter({ has: button('播放 通用源分集短剧') })
+  await expect(generalCard.locator('.badge')).toHaveText('2 集')
+
+  await stubCard.hover()
+  await button('详情 疑似残片短剧').click()
+  const stubDialog = page.getByRole('dialog')
+  await expect(stubDialog).toContainText('当前片源仅 1 集，非完整合集')
+  await stubDialog.getByRole('button', { name: '查找分集' }).click()
+  await expect(stubDialog).toContainText('已查遍其他片源，暂未找到更多分集')
+  await button('关闭').click()
+
+  await collectionCard.hover()
+  await button('详情 玩脱了，随手一撩竟是顶级大佬').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('全剧合集')
+  await expect(dialog).toContainText('整部合并为单个长视频，暂无分集')
+  await dialog.getByRole('button', { name: '查找分集' }).click()
+
+  await expect.poll(() => searchCalls).toContain('玩脱了，随手一撩竟是顶级大佬')
+  await expect(dialog.getByRole('group', { name: '播放方式' })).toBeVisible()
+  await expect(dialog.locator('.episodes button')).toHaveCount(3)
+  await expect(dialog.getByRole('button', { name: '第03集' })).toBeVisible()
+})

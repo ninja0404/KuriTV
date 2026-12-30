@@ -1,23 +1,28 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   availableFilms,
   clock,
   downloadTarget,
   episodeQueue,
+  filmId,
   isCollection,
+  isShortDrama,
+  matchingWorkMembers,
+  readable,
   releaseDate,
   resumeTime,
   startEpisode,
   type Entry,
   type Film,
 } from '@kuritv/core'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, LoaderCircle } from 'lucide-react'
 import { Choices, Dialog } from '../components'
+import { useRuntime } from '../runtime'
 import { Artwork } from './Artwork'
 import { focusedPlaybackTrigger, type Browse } from './browse'
 import { DownloadOptions } from './DownloadOptions'
 import { EpisodeList } from './EpisodeList'
-import { hasEpisodes } from './episodes'
+import { collectionLabel, hasEpisodes } from './episodes'
 import { WatchActions } from './WatchActions'
 
 export function FilmDialog({
@@ -35,9 +40,28 @@ export function FilmDialog({
   showSummary?: boolean
   close: () => void
 }) {
+  const client = useRuntime()
   const [film] = useState(
     () => group.find((f) => f.image && f.summary) ?? group.find((f) => f.image) ?? group[0],
   )
+  const [extraMembers, setExtraMembers] = useState<Film[]>([])
+  const [lookup, setLookup] = useState<'idle' | 'loading' | 'found' | 'empty' | 'error'>('idle')
+  const [lookupError, setLookupError] = useState('')
+  const lookupController = useRef<AbortController | null>(null)
+  useEffect(() => () => lookupController.current?.abort(), [])
+
+  const mergedGroup = useMemo(() => {
+    if (!extraMembers.length) return group
+    const seen = new Set(group.map(filmId))
+    const added = extraMembers.filter((item) => {
+      const id = filmId(item)
+      if (seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+    return added.length ? [...group, ...added] : group
+  }, [group, extraMembers])
+
   const [summary] = useState(() => {
     const longest = group.reduce((best, item) => {
       const text = item.summary?.trim() ?? ''
@@ -47,12 +71,15 @@ export function FilmDialog({
   })
   const rating = useMemo(() => {
     if (rate && rate > 0) return rate
-    return group.reduce((best, item) => Math.max(best, item.rating ?? 0), 0) || undefined
-  }, [group, rate])
-  const area = useMemo(() => group.find((f) => f.area?.trim())?.area?.trim() ?? '', [group])
-  const director = useMemo(() => group.find((f) => f.director?.trim())?.director?.trim() ?? '', [group])
-  const cast = useMemo(() => group.find((f) => f.cast?.trim())?.cast?.trim() ?? '', [group])
-  const available = useMemo(() => availableFilms(group, actions.sources), [group, actions.sources])
+    return mergedGroup.reduce((best, item) => Math.max(best, item.rating ?? 0), 0) || undefined
+  }, [mergedGroup, rate])
+  const area = useMemo(() => mergedGroup.find((f) => f.area?.trim())?.area?.trim() ?? '', [mergedGroup])
+  const director = useMemo(
+    () => mergedGroup.find((f) => f.director?.trim())?.director?.trim() ?? '',
+    [mergedGroup],
+  )
+  const cast = useMemo(() => mergedGroup.find((f) => f.cast?.trim())?.cast?.trim() ?? '', [mergedGroup])
+  const available = useMemo(() => availableFilms(mergedGroup, actions.sources), [mergedGroup, actions.sources])
   const formats =
     available.some(hasEpisodes) && available.some((f) => f.lines.some((line) => isCollection(f, line)))
   const [collection, setCollection] = useState(
@@ -86,22 +113,92 @@ export function FilmDialog({
   const resume = entry && startEpisode(episodes, entry)
   const current = resume ? episodes.findIndex((item) => item.routes.includes(resume)) : -1
   const hasEpisodeGrid = episodes.length > 1
+  const short = useMemo(() => mergedGroup.some(isShortDrama), [mergedGroup])
+  const collectionMember = useMemo(
+    () => available.find((f) => f.lines.some((line) => isCollection(f, line))),
+    [available],
+  )
+  const collectionLine = collectionMember?.lines.find((line) => isCollection(collectionMember, line))
+  const singleCollectionText =
+    collectionMember && collectionLine ? collectionLabel(collectionMember, collectionLine) : ''
+  const singleShort = short && !formats && !hasEpisodeGrid && episodes.length === 1
+  const knownDuration =
+    (current >= 0 ? entry?.duration : 0) || available.find((f) => (f.duration ?? 0) > 0)?.duration || 0
+  const cmsSources = useMemo(() => actions.sources.filter((s) => s.kind === 'cms'), [actions.sources])
+  const canSearchSources = singleShort && film.source.kind === 'cms' && cmsSources.length > 0
   const collapsible = longSummary || (hasEpisodeGrid && !!(director || cast))
+  const statusNote = singleShort
+    ? singleCollectionText || '仅 1 集'
+    : formats || (hasEpisodeGrid && /^第\s*\d+\s*[集话]$/.test(film.note ?? ''))
+      ? ''
+      : film.note
   const metaText = [
-    releaseDate(group[0], group) ?? film.year,
+    releaseDate(mergedGroup[0], mergedGroup) ?? film.year,
     area,
     film.genre,
-    formats || (hasEpisodeGrid && /^第\s*\d+\s*[集话]$/.test(film.note ?? '')) ? '' : film.note,
+    statusNote,
+    singleShort && knownDuration > 0 ? clock(knownDuration) : '',
   ]
     .filter(Boolean)
     .join(' · ')
   const position = current >= 0 ? resumeTime(entry) : 0
+
+  async function searchMoreSources() {
+    if (lookup === 'loading' || !cmsSources.length) return
+    lookupController.current?.abort()
+    const controller = new AbortController()
+    lookupController.current = controller
+    setLookup('loading')
+    setLookupError('')
+    try {
+      const sourceByUrl = new Map(cmsSources.map((source) => [source.url, source]))
+      const result = await client.streamSearch(
+        {
+          queries: cmsSources.map((source) => ({
+            kind: source.kind,
+            url: source.url,
+            sourceName: source.name,
+            query: film.title,
+            page: 1,
+          })),
+          query: film.title,
+          mode: 'search',
+          concurrency: 6,
+        },
+        {},
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
+      const incoming = result.groups.flatMap((item) =>
+        item.members.map((member) => ({
+          ...member,
+          source: sourceByUrl.get(member.source.url) ?? member.source,
+        })),
+      )
+      const matched = matchingWorkMembers(mergedGroup, incoming)
+      const foundEpisodes = matched.some(hasEpisodes)
+      const foundCollection =
+        !singleCollectionText && matched.some((item) => item.lines.some((line) => isCollection(item, line)))
+      if (matched.length) {
+        setExtraMembers((prev) => [...prev, ...matched])
+        if (foundEpisodes) setCollection(false)
+      }
+      setLookup(foundEpisodes || foundCollection ? 'found' : 'empty')
+    } catch (error) {
+      if (controller.signal.aborted) return
+      setLookup('error')
+      setLookupError(readable(error) || '查找分集失败，请重试')
+    } finally {
+      if (lookupController.current === controller) lookupController.current = null
+    }
+  }
+
   const watch = (index: number, restart = false) => {
     const route = current === index ? resume : episodes[index]?.routes[0]
     if (route) {
       const { film, line, ep } = route
       actions.watch(
-        group,
+        mergedGroup,
         {
           film,
           line,
@@ -111,7 +208,7 @@ export function FilmDialog({
         },
         trigger,
       )
-    } else actions.watch(group, undefined, trigger)
+    } else actions.watch(mergedGroup, undefined, trigger)
     close()
   }
   return (
@@ -127,7 +224,7 @@ export function FilmDialog({
           current={Math.max(current, 0)}
           cancel={() => setDownloading(false)}
           start={(items, height) => {
-            actions.download!(downloadTarget(film, group), items, height)
+            actions.download!(downloadTarget(film, mergedGroup), items, height)
             close()
           }}
         />
@@ -136,7 +233,7 @@ export function FilmDialog({
           <div className="film-overview">
             {film.image && (
               <div className="film-art" aria-hidden="true">
-                <Artwork film={film} group={group} sources={actions.sources} eager landscape />
+                <Artwork film={film} group={mergedGroup} sources={actions.sources} eager landscape />
               </div>
             )}
             <div className="facts">
@@ -147,7 +244,14 @@ export function FilmDialog({
               <div className="row mt-3 text-[13px] tabular-nums">
                 <span className="truncate">
                   上次看到{' '}
-                  {[hasEpisodeGrid && episodes[current].name, clock(position)].filter(Boolean).join(' · ')}
+                  {[
+                    hasEpisodeGrid && episodes[current].name,
+                    !hasEpisodeGrid && entry && entry.duration > 0
+                      ? `${clock(position)} / ${clock(entry.duration)}`
+                      : clock(position),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
                 <button className="text-button min-h-8 shrink-0" onClick={() => watch(current, true)}>
                   从头播放
@@ -158,10 +262,38 @@ export function FilmDialog({
               resume={position > 0}
               liked={actions.liked(film)}
               onWatch={() => watch(Math.max(current, 0))}
-              onFavorite={() => actions.favorite(film, group)}
+              onFavorite={() => actions.favorite(film, mergedGroup)}
               downloadRef={downloadRef}
               onDownload={actions.download && episodes.length ? () => setDownloading(true) : undefined}
             />
+            {singleShort && (
+              <div className="row mt-3 justify-between gap-3 text-[13px] text-muted" role="status" aria-live="polite">
+                <span className="min-w-0">
+                  {lookup === 'error'
+                    ? lookupError
+                    : lookup === 'empty'
+                      ? singleCollectionText
+                        ? '已查遍其他片源，当前仅收录全剧合集'
+                        : '已查遍其他片源，暂未找到更多分集'
+                      : lookup === 'found' && singleCollectionText
+                        ? '已找到全剧合集（整部合并为单视频）'
+                        : singleCollectionText
+                          ? '整部合并为单个长视频，暂无分集'
+                          : '当前片源仅 1 集，非完整合集'}
+                </span>
+                {canSearchSources && lookup !== 'empty' && lookup !== 'found' && (
+                  <button
+                    type="button"
+                    className="text-button min-h-8 shrink-0 gap-1.5"
+                    disabled={lookup === 'loading'}
+                    onClick={searchMoreSources}
+                  >
+                    {lookup === 'loading' && <LoaderCircle size={13} className="spin" />}
+                    {lookup === 'loading' ? '查找中…' : lookup === 'error' ? '重试' : '查找分集'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {summary && (
             <p ref={summaryRef} className="film-summary" data-collapsed={!expanded}>

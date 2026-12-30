@@ -49,6 +49,16 @@ describe('静态标准筛选骨架与无损匹配', () => {
     expect(facetsFor('电视剧').map((f) => f.label)).toEqual(['题材', '年份', '进度'])
 
     expect(primaryFacetFor('短剧')?.label).toBe('题材')
+    expect(primaryFacetFor('短剧')?.options).toEqual([
+      '全部',
+      '反转爽剧',
+      '现代都市',
+      '言情总裁',
+      '穿越年代',
+      '古装仙侠',
+      '重生民国',
+      '脑洞悬疑',
+    ])
     expect(facetsFor('短剧').map((f) => f.label)).toEqual(['形态', '年份'])
 
     expect(primaryFacetFor('动漫')?.label).toBe('分类')
