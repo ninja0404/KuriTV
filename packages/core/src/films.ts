@@ -79,7 +79,7 @@ export function rawFeatureKind(genre: string) {
   if (tvGenre.test(genre)) return 'tv'
 }
 
-const shortDramaGenres = new Set<string>(['短剧', ...types.短剧])
+const shortDramaGenres = new Set<string>(['短剧', '反转爽文', ...types.短剧])
 
 function identity(film: Film) {
   const meta = film.canonical

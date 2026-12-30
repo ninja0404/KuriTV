@@ -1670,7 +1670,7 @@ fn canonical_genre_token(raw: &str) -> Option<&'static str> {
         "宇宙" => Some("宇宙"),
         "生态" => Some("生态"),
         "西部" | "西部片" => Some("西部"),
-        "反转爽剧" => Some("反转爽剧"),
+        "反转爽剧" | "反转爽文" => Some("反转爽剧"),
         "言情总裁" | "女频恋爱" => Some("言情总裁"),
         "穿越年代" | "年代穿越" => Some("穿越年代"),
         "古装仙侠" | "古风仙侠" => Some("古装仙侠"),
@@ -1730,7 +1730,18 @@ pub fn normalize_status(note: &str) -> Option<ReleaseStatus> {
     if compact.contains("完结")
         || compact.contains("大结局")
         || compact.contains("全剧终")
-        || matches!(compact.as_str(), "全集" | "合集" | "全剧合集")
+        || compact.contains("合全集")
+        || matches!(
+            compact.as_str(),
+            "全集"
+                | "合集"
+                | "合全集"
+                | "合成版"
+                | "全剧合集"
+                | "短剧合集"
+                | "更新全集"
+                | "更新至全集"
+        )
     {
         return Some(ReleaseStatus::Completed);
     }

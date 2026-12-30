@@ -36,8 +36,10 @@ describe('媒体模型', () => {
       genre: '反转爽剧',
       cast: '张三 李四',
     }
+    const aliasDrama = { ...drama, key: '2', genre: '反转爽文' }
     const all = [
       drama,
+      aliasDrama,
       { ...drama, area: '美国' },
       { ...drama, area: '' },
       { ...drama, genre: '剧情' },
@@ -49,7 +51,7 @@ describe('媒体模型', () => {
       { ...drama, tags: '漫剧,奇幻' },
       { ...drama, lines: [] },
     ]
-    expect(channelFilms('短剧', all)).toEqual([drama])
+    expect(channelFilms('短剧', all)).toEqual([drama, aliasDrama])
     expect(channelFilms('搜索', all)).toEqual(all)
   })
   it('短剧只向配置了对应题材的片源发起分类请求，全部默认片源通过严格 Schema 校验并保持合理默认启用分布', () => {
@@ -79,6 +81,11 @@ describe('媒体模型', () => {
     expect(categoriesFor('搜索')).toEqual([])
     expect(categoriesFor('直播')).toEqual([])
     expect(defaultSources.find((s) => s.name === '非凡资源')?.categories?.分集短剧).toBe(36)
+    expect(defaultSources.find((s) => s.name === '西瓜资源')?.categories?.反转爽剧).toBe(42)
+    expect(defaultSources.find((s) => s.name === '厂长资源')?.categories?.反转爽剧).toBe(503)
+    expect(defaultSources.find((s) => s.name === '暴风资源')?.categories?.反转爽剧).toBe(62)
+    expect(defaultSources.find((s) => s.name === '360 资源')?.categories?.反转爽剧).toBeUndefined()
+    expect(defaultSources.find((s) => s.name === '红牛资源')?.categories?.分集短剧).toBeUndefined()
 
     expect(defaultSources.length).toBe(48)
     expect(new Set(defaultSources.map((s) => s.name)).size).toBe(defaultSources.length)
@@ -117,6 +124,18 @@ describe('媒体模型', () => {
     const stripped = toSource(defaultSources[0])
     expect('enabled' in stripped).toBe(false)
     expect(stripped.url).toBe(defaultSources[0].url)
+
+    const xigua = defaultSources.find((s) => s.name === '西瓜资源')!
+    const staleBuiltin = { ...xigua, categories: { 国产剧: 13 } }
+    expect(toSource(staleBuiltin).categories?.反转爽剧).toBe(42)
+    const customCms = {
+      name: '自建点播',
+      kind: 'cms' as const,
+      url: 'https://custom-cms.example.org/api.php/provide/vod',
+      enabled: true,
+      categories: { 国产剧: 99 },
+    }
+    expect(toSource(customCms).categories).toEqual({ 国产剧: 99 })
 
     const originalName = defaultSources[0].name
     const originalDramaId = defaultSources[0].categories?.国产剧

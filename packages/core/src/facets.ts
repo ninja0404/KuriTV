@@ -272,12 +272,22 @@ function groupStatuses(group: Film[], canonical?: CanonicalMeta): string[] {
   return [...result]
 }
 
+const collectionLabel =
+  /^(?:(?:已?更新至?)?(?:全集|合集|合全集|全剧合集|短剧合集|合成版)(?:完结|完整版|版)?|全\s*\d+\s*集\s*[（(【\[]?\s*(?:合全集|合集|全集|合成版)\s*[）)】\]]?)$/
+const collectionSuffix = /(?:^|[-_\s（(【\[])(?:合全集|合成版)[）)】\]]?$/
+const collectionExcluded = /预告|花絮|片花|解说|先导|特辑/
+
 export function isCollection(film: Film, line: Line) {
   return (
     line.episodes.length === 1 &&
-    [line.episodes[0].name, line.name, film.note].some((value) =>
-      /^(?:全集|合集|全剧合集)(?:完结|完整版|版)?$/.test(value?.trim()),
-    )
+    [line.episodes[0].name, line.name, film.note].some((raw) => {
+      const value = raw?.trim()
+      return (
+        !!value &&
+        !collectionExcluded.test(value) &&
+        (collectionLabel.test(value) || collectionSuffix.test(value))
+      )
+    })
   )
 }
 

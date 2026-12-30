@@ -46,7 +46,7 @@ fn match_standard_category(name: &str, parent_channel: Option<&str>) -> Option<&
 
     if parent_channel == Some("短剧") {
         if let Some(cat) = match name {
-            "反转爽剧" | "爽文短剧" | "逆袭短剧" | "男频逆袭" | "战神归来" => {
+            "反转爽剧" | "反转爽文" | "爽文短剧" | "逆袭短剧" | "男频逆袭" | "战神归来" => {
                 Some("反转爽剧")
             }
             "分集短剧" | "短剧" | "微短剧" | "热门短剧" | "竖屏短剧" => {
@@ -91,7 +91,9 @@ fn match_standard_category(name: &str, parent_channel: Option<&str>) -> Option<&
         "犯罪" | "犯罪片" => Some("犯罪"),
         "灾难" | "灾难片" => Some("灾难"),
 
-        "反转爽剧" | "爽文短剧" | "逆袭短剧" | "男频逆袭" => Some("反转爽剧"),
+        "反转爽剧" | "反转爽文" | "爽文短剧" | "逆袭短剧" | "男频逆袭" => {
+            Some("反转爽剧")
+        }
         "分集短剧" | "微短剧" | "短剧" | "热门短剧" | "竖屏短剧" | "抖音短剧" => {
             Some("分集短剧")
         }

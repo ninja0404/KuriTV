@@ -1766,4 +1766,47 @@ mod tests {
         assert_eq!(parse_duration_seconds("45:30"), Some(2730));
         assert_eq!(parse_duration_seconds("0"), None);
     }
+
+    #[test]
+    fn reversal_short_drama_alias_and_collection_variants_are_recognized() {
+        let tax = build_source_taxonomy(
+            "https://xigua.test/vod",
+            1_700_000_000,
+            &[
+                RawCategory {
+                    type_id: 36,
+                    type_pid: 0,
+                    type_name: "短剧".into(),
+                },
+                RawCategory {
+                    type_id: 42,
+                    type_pid: 36,
+                    type_name: "反转爽文".into(),
+                },
+                RawCategory {
+                    type_id: 62,
+                    type_pid: 0,
+                    type_name: "反转爽文".into(),
+                },
+            ],
+        );
+        assert_eq!(tax.categories.get("反转爽剧"), Some(&vec![42, 62]));
+
+        let mut film = make_film("fsw", "我的老公是少帅", "反转爽文");
+        film.area = "大陆".into();
+        film.note = "更新全集".into();
+        let meta = canonicalize_film(&film, "cms");
+        assert_eq!(meta.primary_kind, PrimaryKind::ShortDrama);
+        assert!(meta.genres.iter().any(|g| g == "反转爽剧"));
+        assert_eq!(meta.status, Some(ReleaseStatus::Completed));
+
+        let mut compiled = make_film("hc", "这个神医会功夫", "其他");
+        compiled.area = "内地".into();
+        compiled.note = "全84集（合全集）".into();
+        compiled.tags = "爽剧".into();
+        compiled.lines = line_ep("这个神医会功夫-合成版", "https://cdn.test/hc.m3u8");
+        let meta_compiled = canonicalize_film(&compiled, "cms");
+        assert_eq!(meta_compiled.primary_kind, PrimaryKind::ShortDrama);
+        assert_eq!(meta_compiled.status, Some(ReleaseStatus::Completed));
+    }
 }

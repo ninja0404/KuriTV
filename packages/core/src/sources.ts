@@ -61,7 +61,9 @@ export function sourceUrlKey(raw: string): string {
 }
 
 export function toSource({ enabled: _, ...source }: ManagedSource): Source {
-  return source
+  if (source.kind !== 'cms') return source
+  const builtin = defaultCategoriesByUrl.get(sourceUrlKey(source.url))
+  return builtin ? { ...source, categories: builtin } : source
 }
 
 function cloneManagedSource(source: ManagedSource): ManagedSource {
@@ -282,6 +284,7 @@ const builtins: readonly (ManagedSource & { featured?: boolean })[] = [
       爱情: 8,
       恐怖: 10,
       战争: 12,
+      反转爽剧: 42,
       分集短剧: 36,
       现代都市: 39,
       言情总裁: 41,
@@ -326,7 +329,6 @@ const builtins: readonly (ManagedSource & { featured?: boolean })[] = [
       悬疑: 24,
       犯罪: 25,
       灾难: 26,
-      反转爽剧: 51,
       现代都市: 47,
       言情总裁: 52,
       穿越年代: 49,
@@ -366,6 +368,7 @@ const builtins: readonly (ManagedSource & { featured?: boolean })[] = [
       爱情: 105,
       恐怖: 104,
       战争: 107,
+      反转爽剧: 503,
       分集短剧: 5,
       现代都市: 501,
       言情总裁: 506,
@@ -543,7 +546,6 @@ const builtins: readonly (ManagedSource & { featured?: boolean })[] = [
       恐怖: 9,
       战争: 11,
       反转爽剧: 48,
-      分集短剧: 30,
       现代都市: 44,
       言情总裁: 46,
       穿越年代: 45,
@@ -620,6 +622,7 @@ const builtins: readonly (ManagedSource & { featured?: boolean })[] = [
       爱情: 25,
       恐怖: 23,
       战争: 27,
+      反转爽剧: 62,
       现代都市: 65,
       言情总裁: 61,
       穿越年代: 60,
@@ -1308,6 +1311,12 @@ const builtins: readonly (ManagedSource & { featured?: boolean })[] = [
 ]
 
 export const defaultSources: readonly ManagedSource[] = builtins.map(({ featured: _, ...source }) => source)
+
+const defaultCategoriesByUrl = new Map(
+  defaultSources
+    .filter((source) => source.kind === 'cms' && source.categories)
+    .map((source) => [normalizeSourceUrl(source.url), source.categories!]),
+)
 
 const preferred = builtins.filter((source) => source.featured)
 const featuredHosts = new Map(preferred.map((source, index) => [new URL(source.url).hostname, index]))

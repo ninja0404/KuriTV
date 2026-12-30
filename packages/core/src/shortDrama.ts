@@ -2,7 +2,10 @@ import { types } from './categories'
 import type { ApiFilm, Line } from './model'
 import { episodeNumber } from './playback'
 
-const shortDramaGenres = new Set<string>(types.短剧.filter((genre) => genre !== '分集短剧'))
+const shortDramaGenres = new Set<string>([
+  ...types.短剧.filter((genre) => genre !== '分集短剧'),
+  '反转爽文',
+])
 
 function numberedSeries(line: Line) {
   const episodes = line.episodes

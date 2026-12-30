@@ -366,6 +366,7 @@ fn explicit_l1(genre: &str) -> Option<(PrimaryKind, Vec<PrimaryKind>)> {
         "短剧"
             | "爽文短剧"
             | "反转爽剧"
+            | "反转爽文"
             | "分集短剧"
             | "微短剧"
             | "抖音短剧"
@@ -558,13 +559,19 @@ fn is_single_collection_line(film_note: &str, line: &Line) -> bool {
             c.as_str(),
             "全集"
                 | "合集"
+                | "合全集"
+                | "合成版"
                 | "全剧合集"
                 | "全集完结"
                 | "合集完结"
                 | "全集完整版"
                 | "短剧合集"
+                | "更新全集"
+                | "更新至全集"
                 | "完整版"
-        ) || (c.starts_with('全') && c.ends_with('集'))
+        ) || c.contains("合全集")
+            || c.ends_with("合成版")
+            || (c.starts_with('全') && c.ends_with('集'))
     };
     check(&line.episodes[0].name) || check(&line.name) || check(film_note)
 }
