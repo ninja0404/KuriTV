@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="125 132 1000 1000">
+  <defs>
+    <linearGradient id="coat" x1="0.17" y1="0" x2="0.79" y2="0.95">
+      <stop stop-color="#ffa42b"/>
+      <stop offset=".48" stop-color="#ff681e"/>
+      <stop offset="1" stop-color="#ef391a"/>
+    </linearGradient>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fff8e7"/>
+      <stop offset="1" stop-color="#fff0d6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#coat)" d="M625 376C515 376 494 361 445 308C395 255 348 222 308 222C235 222 201 344 196 472C193 544 151 571 151 658C151 692 160 727 178 757C253 895 488 984 564 1023C612 1048 638 1048 686 1023C762 984 997 895 1072 757C1090 727 1099 692 1099 658C1099 571 1057 544 1054 472C1049 344 1015 222 942 222C902 222 855 255 805 308C756 361 735 376 625 376Z"/>
+  <path fill="url(#cream)" d="M177 755C337 734 505 815 603 989Q625 1028 647 989C745 815 913 734 1073 755C1004 892 784 979 685 1027C638 1050 612 1050 565 1027C466 979 246 892 177 755Z"/>
+  <path fill="#fff9ed" d="M524 537C524 495 555 478 590 498L730 579C768 601 768 638 730 660L590 741C555 761 524 744 524 702Z"/>
+</svg>

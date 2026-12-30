@@ -1,0 +1,54 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kuritv-domain",
+    "crates/kuritv-catalog",
+    "crates/kuritv-net",
+    "crates/kuritv-media",
+    "crates/kuritv-providers",
+    "crates/kuritv-router",
+    "apps/node",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+axum = "0.8"
+clap = { version = "4", features = ["derive", "env"] }
+futures-util = "0.3"
+hex = "0.4"
+moka = { version = "0.12", features = ["future"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream"] }
+ring = "0.17"
+roxmltree = "0.21"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+subtle = "2.6"
+tempfile = "3"
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "fs", "time", "io-util", "net", "sync", "macros", "process", "signal"] }
+tower-http = { version = "0.6", features = ["fs"] }
+tower_governor = { version = "0.8", default-features = false, features = ["axum", "tracing"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+kuritv-domain = { path = "crates/kuritv-domain" }
+kuritv-catalog = { path = "crates/kuritv-catalog" }
+kuritv-net = { path = "crates/kuritv-net" }
+kuritv-media = { path = "crates/kuritv-media" }
+kuritv-providers = { path = "crates/kuritv-providers" }
+kuritv-router = { path = "crates/kuritv-router" }
+
+[profile.release]
+strip = "symbols"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,20 @@
+:root {
+  --text: #f6f5f1;
+  color: var(--text);
+  --base: #0b0d10;
+  --surface: #171a1f;
+  --light: #ffffff12;
+  --line: #ffffff15;
+  --muted: #a4a7b0;
+  --action-radius: 9px;
+  --choice-radius: 7px;
+  --panel-radius: 14px;
+  --control-line: #ffffff19;
+  --control-hover: #ffffff1d;
+  --selected-line: #ffab704d;
+  --selected-text: #ffba88;
+  --accent: #ffab70;
+  --focus: var(--selected-text);
+  --danger: #ff9e8a;
+  --ease: cubic-bezier(0.2, 0.78, 0.18, 1);
+}

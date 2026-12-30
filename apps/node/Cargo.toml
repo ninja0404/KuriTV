@@ -1,0 +1,27 @@
+[package]
+name = "kuritv-node"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+clap.workspace = true
+hex.workspace = true
+kuritv-domain.workspace = true
+kuritv-net.workspace = true
+kuritv-router.workspace = true
+reqwest.workspace = true
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+tower-http = { version = "0.6", features = ["fs", "compression-br", "compression-gzip", "trace"] }
+tower_governor.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

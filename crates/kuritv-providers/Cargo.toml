@@ -1,0 +1,19 @@
+[package]
+name = "kuritv-providers"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures-util.workspace = true
+kuritv-catalog.workspace = true
+kuritv-domain.workspace = true
+kuritv-net.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

@@ -1,0 +1,45 @@
+{
+  "name": "kuritv-workspace",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @kuritv/web run dev",
+    "dev:desktop": "npm --workspace @kuritv/desktop run dev",
+    "dev:node": "cargo run -p kuritv-node",
+    "build": "npm run build:web && npm run build:desktop",
+    "build:web": "npm --workspace @kuritv/web run build",
+    "build:desktop": "npm --workspace @kuritv/desktop run build",
+    "build:node": "cargo build --release -p kuritv-node",
+    "tauri": "npm --workspace @kuritv/desktop run tauri --",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:rust": "cargo test --workspace",
+    "check:rust": "cargo fmt --all -- --check && cargo clippy --workspace --locked --all-targets -- -D warnings && cargo test --workspace --locked",
+    "tokens:generate": "node scripts/generate-tokens.mjs",
+    "icons:generate": "node scripts/icons.mjs",
+    "version:check": "node scripts/version.mjs check",
+    "version:bump": "node scripts/version.mjs bump",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "test:shell": "node tests/shell.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "prettier": "3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

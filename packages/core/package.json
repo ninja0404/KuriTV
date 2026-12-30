@@ -1,0 +1,14 @@
+{
+  "name": "@kuritv/core",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./playback": "./src/playback.ts",
+    "./schemas": "./src/schemas.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

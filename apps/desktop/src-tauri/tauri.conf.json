@@ -1,0 +1,72 @@
+{
+  "$schema": "../../../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "KuriTV",
+  "version": "0.2.0",
+  "identifier": "app.kuritv.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "KuriTV",
+        "width": 1320,
+        "height": 860,
+        "minWidth": 880,
+        "minHeight": 600,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#0b0d10",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 22 },
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost 'self' http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:* https:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": false,
+    "targets": "all",
+    "category": "Video",
+    "resources": {
+      "../../../CREDITS.md": "CREDITS.md",
+      "../../../node_modules/react/LICENSE": "licenses/react.txt",
+      "../../../node_modules/react-dom/LICENSE": "licenses/react-dom.txt",
+      "../../../node_modules/scheduler/LICENSE": "licenses/scheduler.txt",
+      "../../../node_modules/lucide-react/LICENSE": "licenses/lucide.txt",
+      "../../../node_modules/@tauri-apps/api/LICENSE-MIT": "licenses/tauri-api.txt",
+      "../../../node_modules/mp4box/LICENSE": "licenses/mp4box.txt",
+      "../../../node_modules/hls.js/LICENSE": "licenses/hls.js.txt"
+    },
+    "shortDescription": "栗狐TV · 聚合影视播放器",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": { "minimumSystemVersion": "12.0", "signingIdentity": "-" },
+    "linux": { "appimage": { "bundleMediaFramework": true } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMyQkE5NzRDMEU1NkQyMDgKUldRSTBsWU9USmU2TWxJczIwN2c0VGE3ZXlOaXhkS0JBSFZPd1Z0VHdXTUxBenFlandVcTFEbC8K",
+      "requireSignedVersion": true,
+      "endpoints": [
+        "https://github.com/ninja0404/KuriTV/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

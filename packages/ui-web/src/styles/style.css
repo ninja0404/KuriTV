@@ -1,0 +1,29 @@
+@import '@kuritv/tokens/tokens.css';
+@import 'tailwindcss';
+@import './base.css';
+@import './components.css';
+@source '../';
+
+@theme inline {
+  --spacing: 4px;
+  --color-base: var(--base);
+  --color-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-light: var(--light);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-selected-text: var(--selected-text);
+  --color-selected-line: var(--selected-line);
+  --color-control-line: var(--control-line);
+  --color-control-hover: var(--control-hover);
+  --color-muted: var(--muted);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --radius-action: var(--action-radius);
+  --radius-choice: var(--choice-radius);
+  --radius-panel: var(--panel-radius);
+  --ease-kuri: var(--ease);
+  --ease-spring: var(--spring);
+  --ease-spring-pop: var(--spring-pop);
+  --ease-spring-snappy: var(--spring-snappy);
+}

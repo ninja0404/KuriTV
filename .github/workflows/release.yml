@@ -1,0 +1,128 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: '创建为草稿发布（推荐审阅后手动发布）'
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check version consistency
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            npm run version:check -- --tag "${GITHUB_REF_NAME}"
+          else
+            npm run version:check
+          fi
+      - name: Verify updater signing configuration
+        env:
+          HAS_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          VAR_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [[ "${HAS_PRIVATE_KEY}" != "true" ]]; then
+            echo "::error::缺少 GitHub Secret TAURI_SIGNING_PRIVATE_KEY，无法为自动更新包签名。"
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const cfg = JSON.parse(fs.readFileSync("apps/desktop/src-tauri/tauri.conf.json", "utf8"));
+            const pubkey = (process.env.VAR_PUBKEY || cfg.plugins?.updater?.pubkey || "").trim();
+            if (pubkey.length < 32) {
+              console.error("::error::未配置更新签名公钥，请在 tauri.conf.json 的 plugins.updater.pubkey 或仓库变量 TAURI_UPDATER_PUBKEY 中填写公钥。");
+              process.exit(1);
+            }
+          '
+      - run: npm ci
+      - run: npm run check:architecture
+      - run: npm run typecheck
+      - run: npm test
+
+  publish:
+    needs: verify
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg,app
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg,app
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev xdg-utils fuse
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+      - run: npm ci
+      - name: Build and publish signed desktop release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          KURITV_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        with:
+          projectPath: apps/desktop
+          tagName: v__VERSION__
+          releaseName: KuriTV v__VERSION__
+          releaseBody: |
+            ## 更新内容
+
+            - 请在正式发布前补充本版本的更新说明（该内容将直接展示在桌面端「发现新版本」弹窗中）。
+
+            ## 安装与更新
+
+            - 已安装 KuriTV 桌面端的用户会自动收到更新提醒，或在「设置 → 关于 KuriTV」中点击「检查更新」一键升级。
+            - 首次安装请下载对应系统的安装包（macOS Apple Silicon / Intel、Windows NSIS、Linux `.deb` / `.AppImage`）。
+          releaseDraft: ${{ github.event_name != 'workflow_dispatch' || inputs.draft }}
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: --ci --config src-tauri/tauri.release.conf.json --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked

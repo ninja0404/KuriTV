@@ -1,0 +1,10 @@
+.git
+.work
+**/node_modules
+**/dist
+**/target
+**/gen
+**/.env*
+**/.DS_Store
+test-results
+playwright-report

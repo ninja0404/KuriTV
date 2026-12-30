@@ -1,0 +1,39 @@
+# Dependencies & build outputs
+node_modules
+dist
+apps/*/dist
+target
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen
+*.app
+*.dmg
+*.AppImage
+*.deb
+*.exe
+*.msi
+
+# Test & temporary artifacts
+.work
+playwright-report
+test-results
+coverage
+
+# Environment, secrets & local data
+.env
+.env.*
+*.key
+*.key.pub
+*.pem
+*.sig
+*.sqlite
+*.sqlite-*
+*.db
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*.log

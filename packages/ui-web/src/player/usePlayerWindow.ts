@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { readable } from '@kuritv/core'
+import { useRuntime } from '../runtime'
+
+export function usePlayerWindow(
+  player: RefObject<HTMLDivElement | null>,
+  video: RefObject<HTMLVideoElement | null>,
+  fullscreen: boolean,
+  notify: (message: string) => void,
+) {
+  const { platform } = useRuntime()
+  const win = platform.window
+  const windowBusy = useRef(false)
+  const enteredFullscreen = useRef(false)
+  const initialPin = useRef<boolean>(undefined)
+  const changedPin = useRef(false)
+  const [pinned, setPinned] = useState(false)
+
+  useEffect(() => {
+    if (!fullscreen) enteredFullscreen.current = false
+  }, [fullscreen])
+
+  useEffect(() => {
+    if (!win) return
+    let disposed = false
+    void win
+      .isAlwaysOnTop()
+      .then((top) => {
+        if (disposed) return
+        initialPin.current = top
+        setPinned(top)
+      })
+      .catch((e) => notify(readable(e)))
+    return () => {
+      disposed = true
+      if (changedPin.current && initialPin.current !== undefined)
+        void win.setAlwaysOnTop(initialPin.current).catch((e) => notify(readable(e)))
+      if (enteredFullscreen.current) void win.setFullscreen(false).catch((e) => notify(readable(e)))
+    }
+  }, [win])
+
+  async function togglePin() {
+    if (!win || windowBusy.current || initialPin.current === undefined) return
+    windowBusy.current = true
+    changedPin.current = !pinned !== initialPin.current
+    try {
+      await win.setAlwaysOnTop(!pinned)
+      setPinned(!pinned)
+    } catch (e) {
+      changedPin.current = pinned !== initialPin.current
+      notify(readable(e))
+    } finally {
+      windowBusy.current = false
+    }
+  }
+
+  async function full() {
+    if (windowBusy.current) return
+    windowBusy.current = true
+    const previous = enteredFullscreen.current
+    try {
+      if (win) {
+        enteredFullscreen.current = !fullscreen
+        await win.setFullscreen(!fullscreen)
+      } else if (document.fullscreenElement) await document.exitFullscreen()
+      else await player.current!.requestFullscreen()
+    } catch (e) {
+      enteredFullscreen.current = previous
+      notify(readable(e))
+    } finally {
+      windowBusy.current = false
+    }
+  }
+
+  async function picture() {
+    const v = video.current as HTMLVideoElement & {
+      webkitSetPresentationMode?: (mode: string) => void
+      webkitPresentationMode?: string
+    }
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture()
+      else if (document.pictureInPictureEnabled) await v.requestPictureInPicture()
+      else if (v.webkitSetPresentationMode)
+        v.webkitSetPresentationMode(
+          v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture',
+        )
+      else notify('当前系统不支持画中画')
+    } catch {
+      notify('当前视频无法开启画中画')
+    }
+  }
+  async function screenshot() {
+    const v = video.current!
+    try {
+      if (!v.videoWidth) throw Error('尚无可截取的画面')
+      const canvas = document.createElement('canvas')
+      canvas.width = v.videoWidth
+      canvas.height = v.videoHeight
+      canvas.getContext('2d')!.drawImage(v, 0, 0)
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r))
+      if (!blob) throw Error('无法生成截图')
+      if (await platform.saveScreenshot(blob, 'KuriTV.png')) notify('截图已保存')
+    } catch (e) {
+      notify('无法保存截图 · ' + readable(e))
+    }
+  }
+
+  return {
+    pinned,
+    full,
+    picture,
+    screenshot,
+    togglePin: win ? togglePin : undefined,
+  }
+}

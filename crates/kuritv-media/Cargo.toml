@@ -1,0 +1,17 @@
+[package]
+name = "kuritv-media"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+kuritv-net.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+ring.workspace = true
+serde.workspace = true
+tokio.workspace = true
+url.workspace = true

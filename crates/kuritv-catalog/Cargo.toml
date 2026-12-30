@@ -1,0 +1,7 @@
+[package]
+name = "kuritv-catalog"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+kuritv-domain.workspace = true

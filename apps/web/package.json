@@ -1,0 +1,17 @@
+{
+  "name": "@kuritv/web",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "@kuritv/core": "*",
+    "@kuritv/ui-web": "*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
