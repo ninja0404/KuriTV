@@ -36,7 +36,7 @@ permissions:
 
 concurrency:
   group: core-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   web-checks:
@@ -91,6 +91,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Install CJK font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei
       - run: npm ci
       - run: npm run build
       - name: Run Shell Tests (${{ matrix.shard }}/4)
