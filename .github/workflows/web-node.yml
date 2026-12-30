@@ -1,28 +1,18 @@
-name: Web & Node
+name: Node
 on:
   push:
     branches: [main]
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
-      - 'package.json'
-      - 'package-lock.json'
       - 'crates/**'
-      - 'packages/**'
-      - 'apps/vite.shared.ts'
-      - 'apps/web/**'
       - 'apps/node/**'
       - '.github/workflows/web-node.yml'
   pull_request:
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
-      - 'package.json'
-      - 'package-lock.json'
       - 'crates/**'
-      - 'packages/**'
-      - 'apps/vite.shared.ts'
-      - 'apps/web/**'
       - 'apps/node/**'
       - '.github/workflows/web-node.yml'
   workflow_dispatch:
@@ -32,7 +22,7 @@ permissions:
 
 concurrency:
   group: web-node-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -42,19 +32,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: 24
-          cache: npm
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
-          rustup default stable
-      - run: npm ci
-      - run: npm run build:web
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-node
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check Node Server
         run: |
-          cargo fmt --all -- --check
           cargo clippy -p kuritv-node --locked --all-targets -- -D warnings
           cargo test -p kuritv-node --locked
           cargo build --release -p kuritv-node --locked

@@ -36,12 +36,12 @@ permissions:
 
 concurrency:
   group: core-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  web-checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,19 +50,51 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
-          rustup default stable
       - run: npm ci
       - run: npm run check:architecture
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:shell
+
+  rust-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-core
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check Rust Core
         run: |
           cargo fmt --all -- --check
-          cargo clippy -p kuritv-domain -p kuritv-net -p kuritv-media -p kuritv-providers -p kuritv-router --locked --all-targets -- -D warnings
-          cargo test -p kuritv-domain -p kuritv-net -p kuritv-media -p kuritv-providers -p kuritv-router --locked
+          cargo clippy --workspace --exclude kuritv-node --exclude kuritv --locked --all-targets -- -D warnings
+          cargo test --workspace --exclude kuritv-node --exclude kuritv --locked
+
+  shell:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run Shell Tests (${{ matrix.shard }}/4)
+        env:
+          KURITV_BROWSER_CHANNEL: chrome
+          KURITV_TEST_SHARD: ${{ matrix.shard }}/4
+        run: npm run test:shell

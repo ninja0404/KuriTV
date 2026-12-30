@@ -8,9 +8,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'crates/**'
-      - 'packages/**'
-      - 'apps/vite.shared.ts'
-      - 'apps/desktop/**'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/src-tauri/**'
       - 'CREDITS.md'
       - '.github/workflows/desktop.yml'
   pull_request:
@@ -20,19 +19,23 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'crates/**'
-      - 'packages/**'
-      - 'apps/vite.shared.ts'
-      - 'apps/desktop/**'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/src-tauri/**'
       - 'CREDITS.md'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
+    inputs:
+      bundle:
+        description: '同时构建并上传三端安装包产物（DMG / NSIS / DEB）'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -63,22 +66,25 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev xdg-utils
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
-          rustup default stable
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev xdg-utils
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-desktop
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
       - run: npm run build:desktop
       - name: Check Rust Desktop
         run: |
-          cargo fmt --all -- --check
           cargo clippy -p kuritv --locked --all-targets -- -D warnings
           cargo test -p kuritv --locked
-      - run: npm --workspace @kuritv/desktop run tauri -- build --ci --bundles ${{ matrix.bundle }} -- --locked
+      - name: Bundle Desktop Installer
+        if: github.event_name == 'workflow_dispatch' && inputs.bundle
+        run: npm --workspace @kuritv/desktop run tauri -- build --ci --bundles ${{ matrix.bundle }} -- --locked
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.bundle
         with:
           name: KuriTV-${{ runner.os }}-${{ runner.arch }}
           path: target/release/bundle/${{ matrix.file }}

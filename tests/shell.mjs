@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import http from 'node:http'
-import { after, before, test } from 'node:test'
+import { after, before, test as nodeTest } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
@@ -9,6 +9,26 @@ import { backdrop, multiQualityFilm, poster, singleQualityFilm } from './fixture
 import { defaultSources } from '../packages/core/src/sources.ts'
 import { fixtureGroups } from './fixtures/catalog.ts'
 import { groupId } from '../packages/core/src/films.ts'
+
+function parseShard(raw) {
+  if (!raw) return null
+  const match = /^(\d+)\/(\d+)$/.exec(raw.trim())
+  if (!match) throw new Error(`Invalid KURITV_TEST_SHARD: ${raw}`)
+  const index = Number(match[1])
+  const total = Number(match[2])
+  if (!Number.isInteger(index) || !Number.isInteger(total) || index < 1 || index > total) {
+    throw new Error(`Invalid KURITV_TEST_SHARD range: ${raw}`)
+  }
+  return { index, total }
+}
+
+const shard = parseShard(process.env.KURITV_TEST_SHARD)
+let registeredTestIndex = 0
+function test(name, ...rest) {
+  const current = registeredTestIndex++
+  if (shard && current % shard.total !== shard.index - 1) return
+  return nodeTest(name, ...rest)
+}
 
 let browser
 let testServer
