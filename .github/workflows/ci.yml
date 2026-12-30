@@ -1,4 +1,4 @@
-name: Core
+name: CI
 on:
   push:
     branches: [main]
@@ -14,7 +14,7 @@ on:
       - 'scripts/**'
       - 'packages/**'
       - 'tests/**'
-      - '.github/workflows/core.yml'
+      - '.github/workflows/ci.yml'
   pull_request:
     paths:
       - 'Cargo.toml'
@@ -28,14 +28,14 @@ on:
       - 'scripts/**'
       - 'packages/**'
       - 'tests/**'
-      - '.github/workflows/core.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: core-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  rust-core:
+  rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -68,13 +68,13 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: rust-core
+          shared-key: rust-ci
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Check Rust Core
+      - name: Check Rust Workspace (Core + Node)
         run: |
           cargo fmt --all -- --check
-          cargo clippy --workspace --exclude kuritv-node --exclude kuritv --locked --all-targets -- -D warnings
-          cargo test --workspace --exclude kuritv-node --exclude kuritv --locked
+          cargo clippy --workspace --exclude kuritv --locked --all-targets -- -D warnings
+          cargo test --workspace --exclude kuritv --locked
 
   shell:
     strategy:

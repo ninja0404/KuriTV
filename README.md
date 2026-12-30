@@ -10,7 +10,7 @@
     <a href="https://github.com/ninja0404/KuriTV/releases">
       <img src="https://img.shields.io/github/package-json/v/ninja0404/KuriTV?label=version&style=flat-square&color=ff681e" alt="Version" />
     </a>
-    <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web-ffab70?style=flat-square&labelColor=2b3137" alt="Platforms" />
+    <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Web-ffab70?style=flat-square&labelColor=2b3137" alt="Platforms" />
     <a href="LICENSE">
       <img src="https://img.shields.io/github/license/ninja0404/KuriTV?style=flat-square&color=2b3137" alt="License" />
     </a>
@@ -61,7 +61,6 @@
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | 适用于 M1 / M2 / M3 / M4 芯片 Mac，拖入「应用程序」即可 |
 | **macOS (Intel)** | `*_x64.dmg` | 适用于 Intel 芯片 Mac，拖入「应用程序」即可 |
 | **Windows** | `*_x64-setup.exe` | 双击安装程序完成安装 |
-| **Linux** | `*.deb` / `*.AppImage` | Debian / Ubuntu 推荐使用 `.deb`，其他发行版可直接运行 `.AppImage` |
 
 已安装的桌面客户端可在 **「设置 → 关于 KuriTV」** 中自动或手动检查并一键升级。
 
@@ -199,7 +198,7 @@ npm run dev:web
 npm run build:web && npm run build:node
 KURITV_STATIC_DIR=apps/web/dist ./target/release/kuritv-node
 
-# 或打包桌面端安装包（macOS 为 dmg，Windows 为 nsis，Linux 为 deb / appimage）
+# 或打包桌面端安装包（macOS 为 dmg，Windows 为 nsis）
 npm run tauri -- build --ci --bundles dmg -- --locked
 ```
 

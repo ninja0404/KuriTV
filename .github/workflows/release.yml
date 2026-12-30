@@ -1,15 +1,24 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
+      targets:
+        description: '构建平台范围（支持与本地 release:local 混合补跑）'
+        type: choice
+        default: all
+        options:
+          - all
+          - macos
+          - windows
       draft:
-        description: '创建为草稿发布（推荐审阅后手动发布）'
+        description: '保持为草稿发布（推荐审阅并补充中文说明后再公开）'
         type: boolean
         default: true
+      tag:
+        description: '可选：校验目标标签（例如 v0.2.1，留空按 package.json 版本校验）'
+        type: string
+        default: ''
 
 concurrency:
   group: release-${{ github.ref }}
@@ -21,6 +30,8 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,8 +42,8 @@ jobs:
           cache: npm
       - name: Check version consistency
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            npm run version:check -- --tag "${GITHUB_REF_NAME}"
+          if [[ -n "${{ inputs.tag }}" ]]; then
+            npm run version:check -- --tag "${{ inputs.tag }}"
           else
             npm run version:check
           fi
@@ -54,6 +65,24 @@ jobs:
               process.exit(1);
             }
           '
+      - name: Select build matrix
+        id: select
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const all = [
+              { os: "macos-latest", target: "aarch64-apple-darwin", bundles: "dmg,app", group: "macos" },
+              { os: "macos-latest", target: "x86_64-apple-darwin", bundles: "dmg,app", group: "macos" },
+              { os: "windows-latest", target: "x86_64-pc-windows-msvc", bundles: "nsis", group: "windows" },
+            ];
+            const choice = process.env.TARGETS || "all";
+            const include = all
+              .filter((item) => choice === "all" || item.group === choice)
+              .map(({ os, target, bundles }) => ({ os, target, bundles }));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\n`);
+          '
       - run: npm ci
       - run: npm run check:architecture
       - run: npm run typecheck
@@ -65,20 +94,7 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            bundles: dmg,app
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            bundles: dmg,app
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            bundles: nsis
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            bundles: deb,appimage
+      matrix: ${{ fromJson(needs.verify.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -89,11 +105,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Install Linux desktop dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev xdg-utils fuse
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -109,7 +120,6 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           KURITV_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
-          APPIMAGE_EXTRACT_AND_RUN: '1'
         with:
           projectPath: apps/desktop
           tagName: v__VERSION__
@@ -122,8 +132,8 @@ jobs:
             ## 安装与更新
 
             - 已安装 KuriTV 桌面端的用户会自动收到更新提醒，或在「设置 → 关于 KuriTV」中点击「检查更新」一键升级。
-            - 首次安装请下载对应系统的安装包（macOS Apple Silicon / Intel、Windows NSIS、Linux `.deb` / `.AppImage`）。
-          releaseDraft: ${{ github.event_name != 'workflow_dispatch' || inputs.draft }}
+            - 首次安装请下载对应系统的安装包（macOS Apple Silicon / Intel、Windows NSIS）。
+          releaseDraft: ${{ inputs.draft }}
           prerelease: false
           includeUpdaterJson: true
           updaterJsonPreferNsis: true

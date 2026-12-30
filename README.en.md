@@ -10,7 +10,7 @@
     <a href="https://github.com/ninja0404/KuriTV/releases">
       <img src="https://img.shields.io/github/package-json/v/ninja0404/KuriTV?label=version&style=flat-square&color=ff681e" alt="Version" />
     </a>
-    <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web-ffab70?style=flat-square&labelColor=2b3137" alt="Platforms" />
+    <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Web-ffab70?style=flat-square&labelColor=2b3137" alt="Platforms" />
     <a href="LICENSE">
       <img src="https://img.shields.io/github/license/ninja0404/KuriTV?style=flat-square&color=2b3137" alt="License" />
     </a>
@@ -61,7 +61,6 @@ Download the installer for your platform from [GitHub Releases](https://github.c
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | For M1 / M2 / M3 / M4 Macs — drag into Applications |
 | **macOS (Intel)** | `*_x64.dmg` | For Intel Macs — drag into Applications |
 | **Windows** | `*_x64-setup.exe` | Run the installer |
-| **Linux** | `*.deb` / `*.AppImage` | `.deb` for Debian / Ubuntu; `.AppImage` for universal distros |
 
 Installed desktop apps can check and install updates automatically or manually under **Settings → About KuriTV**.
 
@@ -199,7 +198,7 @@ npm run dev:web
 npm run build:web && npm run build:node
 KURITV_STATIC_DIR=apps/web/dist ./target/release/kuritv-node
 
-# Or package a desktop installer (dmg / nsis / deb / appimage)
+# Or package a desktop installer (dmg / nsis)
 npm run tauri -- build --ci --bundles dmg -- --locked
 ```
 

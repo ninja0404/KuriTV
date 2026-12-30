@@ -24,6 +24,7 @@
     "icons:generate": "node scripts/icons.mjs",
     "version:check": "node scripts/version.mjs check",
     "version:bump": "node scripts/version.mjs bump",
+    "release:local": "node scripts/release.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
     "test:shell": "node tests/shell.mjs"
   },
