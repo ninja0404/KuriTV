@@ -1080,7 +1080,7 @@ test('web 时间轴只标出可回看的实际缓冲区间，跳过空档并同�
         })
         v.dispatchEvent(new Event('progress'))
       }, ranges)
-  const bars = page.locator('.timeline > i')
+  const bars = page.locator('.timeline-cache')
   await update([
     [0, 1.5],
     [3, 6],
@@ -1093,14 +1093,17 @@ test('web 时间轴只标出可回看的实际缓冲区间，跳过空档并同�
   const slider = page.getByRole('slider', { name: '播放进度' })
   const track = await slider.boundingBox()
   const center = track.y + track.height / 2
-  const cacheBottom = () => bars.first().evaluate((el) => el.getBoundingClientRect().bottom)
+  const cacheCenter = async () => {
+    const rect = await bars.first().boundingBox()
+    return rect.y + rect.height / 2
+  }
   await slider.hover()
-  await expect.poll(cacheBottom).toBeLessThan(center - 2)
+  await expect.poll(cacheCenter).toBeCloseTo(center, 0)
   await slider.focus()
   await page.mouse.move(track.x, track.y - 40)
-  await expect.poll(cacheBottom).toBeLessThan(center - 2)
+  await expect.poll(cacheCenter).toBeCloseTo(center, 0)
   await slider.blur()
-  await expect.poll(cacheBottom).toBeGreaterThan(center)
+  await expect.poll(cacheCenter).toBeCloseTo(center, 0)
   await update([[3, 6]])
   await expect(bars).toHaveCount(1)
   await update([])
@@ -3772,6 +3775,8 @@ test('web 进度条单击锁定落点，拖动只在松开时跳转，取消不�
   await expect(page.locator('.scrubbing .seek-preview')).toBeVisible()
   expect(Math.abs((await position()) - 126)).toBeLessThan(0.5)
   await page.mouse.move(x(0.8), y - 50)
+  const cache = await page.locator('.timeline-cache').first().boundingBox()
+  expect(cache.y + cache.height / 2).toBeCloseTo(y, 0)
   await page.mouse.up()
   await expectPosition(336)
   await expect(video).toHaveAttribute('data-seeks', '2')
@@ -3917,7 +3922,7 @@ test('web HLS 同文件按字节缓存分片，跨空档回跳不重下，退出
   await expect.poll(async () => (await ranges())[0]?.[0] ?? 0).toBeGreaterThan(130)
   await seek(10)
   await expect.poll(async () => (await ranges())[0]?.[1] ?? 0).toBeGreaterThanOrEqual(100)
-  await expect(page.locator('.timeline > i')).toHaveCount(3)
+  await expect(page.locator('.timeline-cache')).toHaveCount(3)
   expect((await ranges()).some(([start, end]) => start <= 130 && end > 130)).toBe(false)
   const loaded = requests.length
   offline = true

@@ -15,9 +15,10 @@ import { Icon } from '../components'
 
 const thumbSize = 12
 const dragThreshold = 4
+const fill = (value: number) => ({ '--fill': Math.max(0, Math.min(100, value * 100)) + '%' }) as CSSProperties
 const marks = (value: number) =>
   ({
-    '--fill': Math.max(0, Math.min(100, value * 100)) + '%',
+    ...fill(value),
     '--thumb-size': thumbSize + 'px',
   }) as CSSProperties
 
@@ -115,7 +116,7 @@ export function Timeline({
     return mergeSpans(spans)
   }, [cached, buffer])
   return (
-    <div className="timeline relative mb-1.5 flex h-[30px] items-center">
+    <div className="timeline relative mb-1.5 flex h-[30px] items-center" style={marks(shownTime / duration)}>
       {preview !== undefined && (
         <span
           aria-hidden
@@ -131,17 +132,23 @@ export function Timeline({
           )}
         </span>
       )}
-      {mergedSpans.map(([from, to]) => {
-        const start = Math.max(0, from)
-        const end = Math.min(duration, to)
-        return end > start ? (
-          <i
-            key={start}
-            className="timeline-cache pointer-events-none absolute rounded-full"
-            style={{ left: (start / duration) * 100 + '%', width: ((end - start) / duration) * 100 + '%' }}
-          />
-        ) : null
-      })}
+      <div aria-hidden className="timeline-track pointer-events-none absolute overflow-hidden rounded-full">
+        {mergedSpans.map(([from, to]) => {
+          const start = Math.max(0, from)
+          const end = Math.min(duration, to)
+          return end > start ? (
+            <i
+              key={start}
+              className="timeline-cache absolute inset-y-0"
+              style={{
+                ...fill((shownTime - start) / (end - start)),
+                left: (start / duration) * 100 + '%',
+                width: ((end - start) / duration) * 100 + '%',
+              }}
+            />
+          ) : null
+        })}
+      </div>
       <input
         type="range"
         aria-label="播放进度"
@@ -157,7 +164,6 @@ export function Timeline({
           scrub.change(Math.max(0, Math.min(duration, target)))
         }}
         className="touch-none"
-        style={marks(shownTime / duration)}
         onPointerEnter={() => {
           if (!scrub.active.current) suppressHover.current = false
         }}
