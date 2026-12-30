@@ -297,6 +297,9 @@ function cleanupMacosAppBundle(triple) {
 
 function buildMacosTarget(triple, archLabel, version, stageDir, signingEnv) {
   console.log(`\n[release:local] 构建 macOS (${triple})...`)
+  const bundleRoot = resolve(root, 'target', triple, 'release/bundle')
+  rmSync(join(bundleRoot, 'dmg'), { recursive: true, force: true })
+  rmSync(join(bundleRoot, 'macos'), { recursive: true, force: true })
   try {
     run(
       'npm',
@@ -321,7 +324,6 @@ function buildMacosTarget(triple, archLabel, version, stageDir, signingEnv) {
       ],
       { env: signingEnv },
     )
-    const bundleRoot = resolve(root, 'target', triple, 'release/bundle')
     const dmgSrc = findSingleFile(join(bundleRoot, 'dmg'), (f) => f.endsWith('.dmg'), `${triple} dmg`)
     const tarSrc = findSingleFile(join(bundleRoot, 'macos'), (f) => f.endsWith('.app.tar.gz'), `${triple} updater tar.gz`)
     const sigSrc = `${tarSrc}.sig`
@@ -342,6 +344,8 @@ function buildMacosTarget(triple, archLabel, version, stageDir, signingEnv) {
 
 function buildWindowsTarget(version, stageDir, signingEnv) {
   console.log('\n[release:local] 交叉构建 Windows NSIS (x86_64-pc-windows-msvc)...')
+  const nsisDir = resolve(root, 'target/x86_64-pc-windows-msvc/release/bundle/nsis')
+  rmSync(nsisDir, { recursive: true, force: true })
   const env = withLlvmPath(signingEnv)
   run(
     'npm',
@@ -368,7 +372,6 @@ function buildWindowsTarget(version, stageDir, signingEnv) {
     ],
     { env },
   )
-  const nsisDir = resolve(root, 'target/x86_64-pc-windows-msvc/release/bundle/nsis')
   const exeSrc = findSingleFile(nsisDir, (f) => f.endsWith('-setup.exe'), 'windows nsis exe')
   const sigSrc = `${exeSrc}.sig`
   if (!existsSync(sigSrc)) fail(`缺少签名文件：${sigSrc}`)
