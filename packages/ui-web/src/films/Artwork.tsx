@@ -32,7 +32,7 @@ function observePoster(element: Element, onVisible: () => void) {
 }
 
 function LoadingPoster({ host }: { host?: Ref<HTMLDivElement> }) {
-  return <div className="placeholder size-full bg-[linear-gradient(120deg,#202025,#292a30)]" ref={host} />
+  return <div className="skeleton-poster size-full" ref={host} />
 }
 
 function MissingPoster({ title }: { title: string }) {
@@ -108,6 +108,7 @@ export function Artwork({
   ) : (
     <img
       key={image}
+      className={landscape ? undefined : 'poster'}
       decoding="async"
       alt=""
       src={media(image, true)}

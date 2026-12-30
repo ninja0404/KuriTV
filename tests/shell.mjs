@@ -2055,6 +2055,79 @@ test('web 影片卡片心形收藏与左上角详情图标悬停不显示气泡�
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('web 搜索骨架与待加载海报共用扫光，图片就绪后停止', async (t) => {
+  const { page, mountStream } = await openApp(t)
+  const source = catalog('搜索测试源', 'poster')
+  const search = Promise.withResolvers()
+  const image = Promise.withResolvers()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.route('**/api/media?*', async (route) => {
+    await image.promise
+    await route.continue()
+  })
+  try {
+    const results = await searchCatalog(page, mountStream, '晴天', [source], async () => {
+      await search.promise
+      return { json: [{ ...show(source, '晴天'), image: poster }] }
+    })
+    const loading = results.locator('.skeleton .cover').first()
+    await expect(loading).toHaveCSS('animation-name', 'skeleton-sweep')
+    const box = await loading.boundingBox()
+    search.resolve()
+    const cover = results.locator('.card .cover')
+    await expect(cover.locator('img')).toBeAttached()
+    await expect(cover).toHaveCSS('animation-name', 'skeleton-sweep')
+    expect(await cover.boundingBox()).toEqual(box)
+    image.resolve()
+    await expect(cover.locator('img[data-loaded]')).toBeVisible()
+    await expect(cover).toHaveCSS('animation-name', 'none')
+  } finally {
+    search.resolve()
+    image.resolve()
+  }
+})
+
+test('web 直播骨架随窗口宽度铺满，与实际频道卡片对齐', async (t) => {
+  const { page, button, mountStream } = await openApp(t)
+  const gate = Promise.withResolvers()
+  const source = { name: '直播测试源', kind: 'm3u', url: 'https://live.test/list.m3u', enabled: true }
+  await seedLibrary(page, { sources: [source] })
+  await page.reload()
+  const films = Array.from({ length: 50 }, (_, i) => ({
+    ...show(catalog('直播测试源', 'live'), '频道' + i),
+    genre: '央视',
+  }))
+  await mountStream(async ({ queries }, emit) => {
+    if (queries[0]?.url !== source.url) return
+    await gate.promise
+    emit('batch', { index: 0, kind: source.kind, url: source.url, films })
+  })
+  const measure = async () => {
+    const layouts = []
+    for (const width of [2560, 1320, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      layouts.push(await page.locator('.card-grid.live').first().evaluate((grid) => {
+        const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length
+        return Array.from(grid.querySelectorAll('.face')).slice(0, columns).map((face) => {
+          const { x, y, width, height } = face.getBoundingClientRect()
+          return [x, y, width, height]
+        })
+      }))
+    }
+    return layouts
+  }
+  let loading
+  try {
+    await button('直播').click()
+    await expect(page.locator('.skeleton.live')).toBeVisible()
+    loading = await measure()
+  } finally {
+    gate.resolve()
+  }
+  await expect(page.locator('.live .card').first()).toBeVisible()
+  expect(await measure()).toEqual(loading)
+})
+
 test('desktop 频道骨架与前两排海报对齐，迟到的高分结果不抢走焦点', async (t) => {
   const { page, button, mountStream } = await openApp(t, 'desktop')
   await page.setViewportSize({ width: 1320, height: 860 })
@@ -2092,7 +2165,7 @@ test('desktop 频道骨架与前两排海报对齐，迟到的高分结果不抢
     await button('电影').click()
     const skeleton = movies.locator('.skeleton')
     await expect(skeleton).toBeVisible()
-    const rects = await boxes(skeleton.locator('.card-grid > :nth-child(-n+6) .cover'))
+    const rects = await boxes(skeleton.locator('.cover'))
     expect(rects).toHaveLength(12)
     start.resolve()
     await expect(movies.locator('.card')).toHaveCount(12)
@@ -2677,6 +2750,23 @@ async function openFeatured(page, inspectLoading) {
   await expect(page.locator('.thumbs button')).toHaveCount(12)
   return { tvCharts, movieCharts, byTitle, fullMovieSummary }
 }
+
+test('web 精选标题、操作和缩略图共享扫光，减少动态效果时保持静止', async (t) => {
+  const { page } = await openApp(t)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await openFeatured(page, async () => {
+    const hero = page.locator('.hero-skeleton')
+    await expect(hero).toBeVisible()
+    const animations = () => hero.evaluate((root) => [
+      getComputedStyle(root.querySelector('.hero-heading'), '::before'),
+      getComputedStyle(root.querySelector('.primary')),
+      getComputedStyle(root.querySelector('.thumbs span'), '::before'),
+    ].map((style) => style.animationName))
+    expect(await animations()).toEqual(Array(3).fill('skeleton-sweep'))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(animations).toEqual(Array(3).fill('none'))
+  })
+})
 
 test('desktop 精选骨架与推荐内容和继续观看的位置对齐', async (t) => {
   const { page } = await openApp(t, 'desktop')
