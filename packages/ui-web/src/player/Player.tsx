@@ -65,7 +65,12 @@ import { Artwork, EpisodeList, type Browse } from '../films'
 import { useSeamlessSwap } from './useSeamlessSwap'
 import { SwapPill, WAVE_MASK_IMAGE, WaveSheen } from './WaveTransition'
 
-export type Playing = { id: number; group: Film[]; entry?: Entry; pictureInPicture: boolean }
+export type Playing = {
+  id: number
+  group: Film[]
+  entry?: Entry
+  presentation: 'inline' | 'pip' | 'pip-browsing'
+}
 type Props = {
   fullscreen: boolean
   playing: Playing
@@ -120,7 +125,7 @@ function resolveSegmentedMode({
 
 export function Player({
   fullscreen,
-  playing: { group, entry, pictureInPicture },
+  playing: { group, entry, presentation },
   onPictureChange,
   sources,
   actions,
@@ -132,6 +137,8 @@ export function Player({
   notify,
 }: Props) {
   const { platform, media, streamVariant } = useRuntime()
+  const pictureInPicture = presentation !== 'inline'
+  const browsing = presentation === 'pip-browsing'
   const plan = usePlaybackPlan(group, entry, sources)
   const { episodes, index, current, route, url } = plan
   const film = route?.film ?? group[0]
@@ -245,6 +252,7 @@ export function Player({
     notify,
     activeVideoKey,
     onPictureChange,
+    browsing,
   )
   useAssRenderer(video, subtitles, activeVideoKey, notify)
   const hasLines = Boolean(
@@ -883,7 +891,7 @@ export function Player({
     step(v.currentTime + direction / 30)
   }
   usePlayerShortcuts(
-    castOpen || pictureInPicture
+    castOpen || browsing
       ? null
       : {
           escape: () => {
@@ -915,6 +923,7 @@ export function Player({
     },
   )
   const show = !!(
+    pictureInPicture ||
     castOpen ||
     panel ||
     busy ||
@@ -930,13 +939,13 @@ export function Player({
   return (
     <div
       ref={player}
-      inert={pictureInPicture}
-      aria-hidden={pictureInPicture}
+      inert={browsing}
+      aria-hidden={browsing}
       data-active-slot={swap.activeSlot}
       data-wave-transition={swap.reveal ? (swap.reveal.reduced ? 'reduced' : swap.reveal.mode) : 'idle'}
       className={cn(
         'player fixed inset-0 z-10 bg-black',
-        pictureInPicture && 'pointer-events-none opacity-0',
+        browsing && 'pointer-events-none opacity-0',
         !show && 'hide',
         macPlayer && 'mac-player',
         drag !== undefined && 'scrubbing',
@@ -1379,7 +1388,12 @@ export function Player({
                 setPanel(panel === 'options' ? null : 'options')
               }}
             />
-            <Icon icon={PictureInPicture2} label="画中画" onClick={picture} />
+            <Icon
+              icon={PictureInPicture2}
+              label={pictureInPicture ? '退出画中画' : '画中画'}
+              active={pictureInPicture}
+              onClick={picture}
+            />
             <Icon
               icon={fullscreen ? Minimize : Maximize}
               shortcut="F"

@@ -3445,7 +3445,7 @@ async function fulfillRangeVideo(route, buffer, contentType = 'video/webm') {
 }
 
 for (const app of ['web', 'desktop']) {
-  test(app + ' 画中画允许搜索和返回，恢复时保留播放进度，另播影片时释放旧视频', async (t) => {
+  test(app + ' 画中画保留播放页，主动返回后可边播边搜，恢复和换片不串播', async (t) => {
     const { page, button } = await openApp(t, app)
     const clip = await readFile(new URL('./fixtures/seek.mp4', import.meta.url))
     await page.route('**/media?*', (route) => fulfillRangeVideo(route, clip, 'video/mp4'))
@@ -3478,8 +3478,21 @@ for (const app of ['web', 'desktop']) {
     }, app === 'desktop')
     await button('画中画').click()
     const search = page.getByRole('combobox', { name: '搜索影片' })
+    await expect(button('退出画中画')).toBeVisible()
+    await expect(search).toHaveCount(0)
+    await expect(button('返回')).toBeVisible()
+    await button('退出画中画').click()
+    await expect(button('画中画')).toBeVisible()
+    await expect(search).toHaveCount(0)
+    await button('画中画').click()
+    await expect(button('退出画中画')).toBeVisible()
+    if (app === 'web') await page.goBack()
+    else await button('返回').click()
     await expect(search).toBeVisible()
-    await expect(button('画中画')).toHaveCount(0)
+    await expect(button('播放 星轨')).toBeVisible()
+    await expect(button('退出画中画')).toHaveCount(0)
+    expect(await video.evaluate((v) => document.pictureInPictureElement === v ||
+      v.webkitPresentationMode === 'picture-in-picture')).toBe(true)
     await page.keyboard.press('Control+k')
     await expect(search).toBeFocused()
     await search.fill('山海')
@@ -3498,6 +3511,8 @@ for (const app of ['web', 'desktop']) {
     expect(await video.evaluate((v) => v === window.originalVideo)).toBe(true)
     await page.mouse.move(400, 300)
     await button('画中画').click()
+    await expect(button('退出画中画')).toBeVisible()
+    await page.keyboard.press('Escape')
     await button('返回动漫').click()
     await button('播放 月影').click()
     await expect(page.locator('.player-top')).toContainText('月影')

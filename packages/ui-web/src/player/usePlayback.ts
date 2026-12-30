@@ -12,10 +12,9 @@ export function usePlayback(
 ) {
   const { platform } = useRuntime()
   const [playing, setPlaying] = useState<Playing>()
-  const setPictureInPicture = useCallback((pictureInPicture: boolean) => {
-    setPlaying((current) =>
-      current && current.pictureInPicture !== pictureInPicture ? { ...current, pictureInPicture } : current,
-    )
+  const playerVisible = !!playing && playing.presentation !== 'pip-browsing'
+  const setPictureInPicture = useCallback((active: boolean) => {
+    setPlaying((current) => current && { ...current, presentation: active ? 'pip' : 'inline' })
   }, [])
   const revokers = useRef<(() => void)[]>([])
   function releaseBlobs() {
@@ -27,11 +26,11 @@ export function usePlayback(
 
   const returnFocus = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    if (playing) return
+    if (playerVisible) return
     const target = returnFocus.current
     returnFocus.current = null
     if (target?.isConnected && !target.closest('[inert]')) target.focus({ preventScroll: true })
-  }, [playing])
+  }, [playerVisible])
 
   const openWatch = useEffectEvent((group: Film[], entry?: Entry, trigger?: HTMLElement | null) => {
     returnFocus.current = trigger ?? focusedPlaybackTrigger()
@@ -41,7 +40,7 @@ export function usePlayback(
       id: (current?.id ?? 0) + 1,
       group,
       entry: position,
-      pictureInPicture: false,
+      presentation: 'inline',
     }))
     dismiss()
   })
@@ -56,6 +55,10 @@ export function usePlayback(
   const favorite = useCallback((film: Film, group?: Film[]) => toggleFavorite(film, group), [])
 
   function closePlayer() {
+    if (playing && playing.presentation !== 'inline') {
+      setPlaying({ ...playing, presentation: 'pip-browsing' })
+      return
+    }
     setPlaying(undefined)
     releaseBlobs()
   }
@@ -84,5 +87,5 @@ export function usePlayback(
     }),
     [watch, library.active, library.liked, library.progress, favorite],
   )
-  return { playing, setPictureInPicture, actions, closePlayer, choose }
+  return { playing, playerVisible, setPictureInPicture, actions, closePlayer, choose }
 }

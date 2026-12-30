@@ -19,9 +19,10 @@ export function usePlayerWindow(
   notify: (message: string) => void,
   activeVideoKey: string,
   onPictureChange: (active: boolean) => void,
+  browsing: boolean,
 ) {
   const { platform } = useRuntime()
-  const win = platform.window
+  const win = browsing ? undefined : platform.window
   const windowBusy = useRef(false)
   const enteredFullscreen = useRef(false)
   const initialPin = useRef<boolean>(undefined)
@@ -31,6 +32,11 @@ export function usePlayerWindow(
   useEffect(() => {
     if (!fullscreen) enteredFullscreen.current = false
   }, [fullscreen])
+
+  useEffect(() => {
+    if (browsing && player.current && document.fullscreenElement === player.current)
+      void document.exitFullscreen().catch((e) => notify(readable(e)))
+  }, [browsing, player, notify])
 
   useEffect(() => {
     if (!win) return
@@ -48,6 +54,9 @@ export function usePlayerWindow(
       if (changedPin.current && initialPin.current !== undefined)
         void win.setAlwaysOnTop(initialPin.current).catch((e) => notify(readable(e)))
       if (enteredFullscreen.current) void win.setFullscreen(false).catch((e) => notify(readable(e)))
+      changedPin.current = false
+      enteredFullscreen.current = false
+      initialPin.current = undefined
     }
   }, [win])
 
@@ -92,8 +101,6 @@ export function usePlayerWindow(
       if (active) return
       active = true
       onPictureChange(true)
-      if (document.fullscreenElement === player.current)
-        void document.exitFullscreen().catch((e) => notify(readable(e)))
     }
     const leave = () => {
       if (!active) return
@@ -112,7 +119,7 @@ export function usePlayerWindow(
       leave()
       void exitPicture(v).catch((e) => notify(readable(e)))
     }
-  }, [player, video, activeVideoKey, onPictureChange, notify])
+  }, [video, activeVideoKey, onPictureChange, notify])
 
   async function picture() {
     const v = video.current as PresentationVideo | null

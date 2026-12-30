@@ -148,12 +148,14 @@ function Workspace({
     exportData,
     importData,
   } = library
-  const { playing, setPictureInPicture, actions: playback, choose, closePlayer } = usePlayback(
-    library,
-    dismiss,
-    notify,
-  )
-  const playerVisible = !!playing && !playing.pictureInPicture
+  const {
+    playing,
+    playerVisible,
+    setPictureInPicture,
+    actions: playback,
+    choose,
+    closePlayer,
+  } = usePlayback(library, dismiss, notify)
   const navigation = useNavigation({ active, playing: playerVisible, dismiss, closePlayer })
   const {
     channel,
